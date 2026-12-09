@@ -1,90 +1,504 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- REPLACE: your name and a one-line description -->
-  <title>Your Name | Portfolio</title>
-  <meta name="description" content="Portfolio of Your Name: selected projects, background and contact details.">
-  <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brawley Antone | Systems & Cloud Infrastructure</title>
+  <meta name="description" content="Brawley Antone: systems administrator and cloud infrastructure support engineer in Tucson, AZ. Windows Server, Azure, AWS, PowerShell automation." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d1117'/><text x='5' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%2338d996'>BA</text></svg>" />
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --bg-2: #111821;
+      --card: #141c26;
+      --border: #223041;
+      --text: #d7e0ea;
+      --muted: #8b9bb0;
+      --accent: #38d996;
+      --accent-2: #4fb3ff;
+      --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 17px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11, 15, 20, 0.85);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .logo { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+    .logo span { color: var(--muted); }
+    nav ul { list-style: none; display: flex; gap: 24px; }
+    nav ul a { color: var(--muted); font-size: 15px; }
+    nav ul a:hover { color: var(--text); text-decoration: none; }
+
+    /* Hero */
+    .hero { padding: 110px 0 80px; }
+    .prompt { font-family: var(--mono); color: var(--accent); font-size: 15px; margin-bottom: 18px; }
+    .prompt .cursor { display: inline-block; width: 9px; height: 18px; background: var(--accent); vertical-align: -3px; animation: blink 1.1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1.1; letter-spacing: -0.02em; color: #fff; }
+    .role { font-size: clamp(20px, 3vw, 26px); color: var(--muted); margin-top: 10px; }
+    .hero p.lead { max-width: 640px; margin-top: 24px; color: var(--text); }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .btn {
+      display: inline-block; padding: 11px 20px; border-radius: 8px;
+      font-family: var(--mono); font-size: 14px; font-weight: 600;
+      border: 1px solid var(--accent); color: var(--accent);
+    }
+    .btn.primary { background: var(--accent); color: #062014; }
+    .btn:hover { text-decoration: none; filter: brightness(1.1); }
+
+    /* Stats */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 64px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .stat b { display: block; font-family: var(--mono); font-size: 28px; color: var(--accent); }
+    .stat span { color: var(--muted); font-size: 14px; }
+
+    /* Sections */
+    section { padding: 72px 0; border-top: 1px solid var(--border); }
+    .section-label { font-family: var(--mono); color: var(--accent); font-size: 14px; margin-bottom: 6px; }
+    h2 { font-size: 32px; color: #fff; margin-bottom: 32px; letter-spacing: -0.01em; }
+    h3 { font-size: 20px; color: #fff; }
+
+    /* Experience */
+    .job { position: relative; padding-left: 28px; margin-bottom: 44px; }
+    .job::before { content: ""; position: absolute; left: 0; top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(56, 217, 150, 0.15); }
+    .job::after { content: ""; position: absolute; left: 5px; top: 26px; bottom: -36px; width: 1px; background: var(--border); }
+    .job:last-child::after { display: none; }
+    .job .meta { font-family: var(--mono); font-size: 14px; color: var(--muted); margin: 2px 0 12px; }
+    .job ul { list-style: none; }
+    .job li { position: relative; padding-left: 20px; margin-bottom: 8px; }
+    .job li::before { content: "›"; position: absolute; left: 4px; color: var(--accent); font-weight: 700; }
+
+    /* Skills */
+    .skills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .skill-group { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .skill-group h3 { font-size: 15px; font-family: var(--mono); color: var(--accent-2); margin-bottom: 12px; font-weight: 600; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag { font-size: 13px; font-family: var(--mono); padding: 4px 10px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); }
+
+    /* Projects */
+    .projects { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .project { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; }
+    .project.featured { grid-column: 1 / -1; border-color: rgba(56, 217, 150, 0.45); }
+    .project .kicker { font-family: var(--mono); font-size: 13px; color: var(--accent); margin-bottom: 6px; }
+    .project p { color: var(--muted); margin: 10px 0 16px; }
+    .project .tags { margin-top: auto; }
+    .pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 16px; font-family: var(--mono); font-size: 13px; }
+    .pipeline .node { padding: 6px 12px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--border); }
+    .pipeline .arrow { color: var(--accent); }
+
+    /* Pipeline */
+    code { font-family: var(--mono); font-size: 0.88em; background: var(--bg-2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; color: var(--accent); }
+    .intro { max-width: 680px; color: var(--text); margin-bottom: 32px; }
+    h3.sub { margin: 44px 0 16px; font-size: 18px; }
+    .arch { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+    .arch-node { flex: 1 1 140px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .arch-node b { display: block; color: #fff; font-size: 15px; }
+    .arch-node span { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+    .arch-arrow { align-self: center; color: var(--accent); font-family: var(--mono); font-size: 20px; }
+    .steps { counter-reset: s; list-style: none; }
+    .steps li { counter-increment: s; position: relative; padding: 0 0 14px 44px; }
+    .steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); font-family: var(--mono); font-size: 13px; display: grid; place-items: center; }
+    .steps b, .learned b { color: #fff; }
+    .decisions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .decision { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .decision h4 { color: var(--accent-2); font-size: 16px; margin-bottom: 8px; }
+    .decision p { color: var(--muted); font-size: 15px; }
+    pre.code { background: #070a0e; border: 1px solid var(--border); border-radius: 12px; padding: 20px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; color: var(--text); }
+    pre.code .k { color: var(--accent-2); }
+    pre.code .c { color: #5f6f82; }
+    .learned { list-style: none; }
+    .learned li { position: relative; padding-left: 20px; margin-bottom: 12px; }
+    .learned li::before { content: "›"; position: absolute; left: 4px; color: var(--accent); font-weight: 700; }
+    .roadmap { display: grid; gap: 10px; }
+    .rm { display: flex; align-items: center; gap: 12px; color: var(--text); }
+    .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
+    .dot.done { background: var(--accent); border-color: var(--accent); }
+
+    /* Education */
+    .edu { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+    .edu .meta { font-family: var(--mono); font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+    /* Contact */
+    .contact p { max-width: 560px; color: var(--muted); margin-bottom: 24px; }
+
+    footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 13px; font-family: var(--mono); }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    @media (max-width: 760px) {
+      nav ul { display: none; }
+      .hero { padding: 72px 0 56px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .skills, .projects, .decisions { grid-template-columns: 1fr; }
+      .arch { flex-direction: column; }
+      .arch-arrow { transform: rotate(90deg); }
+    }
+  </style>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <a class="wordmark" href="#main">Your Name</a>
-    <nav aria-label="Main">
-      <a href="#work">Work</a>
-      <a href="#about">About</a>
-      <a href="#contact">Contact</a>
-    </nav>
+  <nav>
+    <div class="wrap">
+      <a href="#top" class="logo">brawley<span>@tucson:~$</span></a>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#experience">Experience</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#pipeline">Pipeline</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="wrap">
+      <div class="prompt">$ whoami <span class="cursor"></span></div>
+      <h1>Brawley Antone</h1>
+      <div class="role">Systems Administrator &amp; Cloud Infrastructure Support Engineer</div>
+      <p class="lead">
+        I keep Windows servers, networks, databases, and production cloud platforms running,
+        and I automate the repetitive parts with PowerShell. Based in Tucson, Arizona.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href="mailto:brawley24antone@gmail.com">Get in touch</a>
+        <a class="btn" href="https://www.linkedin.com/in/brawley-antone-aa748aab" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="btn" href="https://github.com/Brawlster397" target="_blank" rel="noopener">GitHub</a>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>8 yrs</b><span>in IT and infrastructure</span></div>
+        <div class="stat"><b>1,300+</b><span>support cases resolved in one year, within SLA</span></div>
+        <div class="stat"><b>~50%</b><span>IT productivity gain from an SCCM/WSUS rebuild</span></div>
+        <div class="stat"><b>~50 min</b><span>saved per bulk config update with PowerShell</span></div>
+      </div>
+    </div>
   </header>
 
-  <main id="main">
-    <section class="intro">
-      <!-- REPLACE: what you do, in one plain sentence -->
-      <h1>I'm Your Name. I build <em>things worth using.</em></h1>
-      <p class="lede">Replace this with two sentences about what you do, what you care about and what you're looking for next.</p>
-      <a class="button" href="#contact">Get in touch</a>
-    </section>
+  <section id="about">
+    <div class="wrap">
+      <div class="section-label">// about</div>
+      <h2>About me</h2>
+      <p>
+        I'm a systems administrator and infrastructure support engineer with 8 years of experience
+        maintaining Windows Server environments, networks, databases, and end-user hardware.
+        Today I support the production services behind Caterpillar's Driver Safety System, a
+        platform used across many customer sites, where I trace failures across DNS, firewalls,
+        proxies, TLS, and PostgreSQL down to the root cause.
+      </p>
+      <br />
+      <p>
+        Before that, I rebuilt an organization's MECM (SCCM) and WSUS infrastructure from the ground
+        up, so patching, imaging, and remote support all ran from one place. I care about clear
+        documentation, repeatable runbooks, and automating anything I have to do twice.
+      </p>
+    </div>
+  </section>
 
-    <section id="work" aria-labelledby="work-heading">
-      <h2 id="work-heading">Selected work</h2>
-      <ol class="projects">
-        <!-- REPLACE: copy one <li> per project, and delete any you don't need -->
-        <li class="project">
-          <span class="project-year">2026</span>
-          <div>
-            <h3><a href="#">Project one</a></h3>
-            <p>What it is, the problem it solves and the part you're proudest of.</p>
-            <ul class="tags"><li>HTML</li><li>CSS</li><li>AWS</li></ul>
-          </div>
-        </li>
-        <li class="project">
-          <span class="project-year">2025</span>
-          <div>
-            <h3><a href="#">Project two</a></h3>
-            <p>What it is, the problem it solves and the part you're proudest of.</p>
-            <ul class="tags"><li>JavaScript</li><li>Node.js</li></ul>
-          </div>
-        </li>
-        <li class="project">
-          <span class="project-year">2024</span>
-          <div>
-            <h3><a href="#">Project three</a></h3>
-            <p>What it is, the problem it solves and the part you're proudest of.</p>
-            <ul class="tags"><li>Python</li><li>Design</li></ul>
-          </div>
-        </li>
-      </ol>
-    </section>
+  <section id="experience">
+    <div class="wrap">
+      <div class="section-label">// experience</div>
+      <h2>Experience</h2>
 
-    <section id="about" aria-labelledby="about-heading">
-      <h2 id="about-heading">About</h2>
-      <div class="about-grid">
-        <!-- REPLACE: your background -->
-        <p>Replace this with a short paragraph about your background, how you got here and what you do when you aren't working.</p>
-        <div>
-          <h3>Skills</h3>
-          <ul class="tags"><li>Skill one</li><li>Skill two</li><li>Skill three</li><li>Skill four</li></ul>
+      <div class="job">
+        <h3>Cloud Infrastructure Support Engineer</h3>
+        <div class="meta">Caterpillar (contract through TEKsystems) · Tucson, AZ · Apr 2023 – Present</div>
+        <ul>
+          <li>Support, monitor, and troubleshoot the production services behind Caterpillar's Driver Safety System, responding to alerts and incidents.</li>
+          <li>Resolved 1,300+ Salesforce support cases in a single year while meeting customer SLAs.</li>
+          <li>Trace connection failures between customer site networks and the cloud across firewalls, DNS, F5 BIG-IP, proxies, TLS, and MQTT using packet captures.</li>
+          <li>Investigate slow PostgreSQL queries and application failures, and write incident summaries with follow-up actions.</li>
+          <li>Built PowerShell tools to audit XML device configurations and apply a golden configuration across mixed-version fleets, saving about 50 minutes per bulk update.</li>
+          <li>Automated provisioning of isolated Active Directory training environments in Azure, with runbooks for repeatable, auditable builds.</li>
+          <li>Help cloud architects deploy QA and production environments to validate application updates before release.</li>
+          <li>Supported a customer authentication migration to Entra ID; trained L3 engineers and wrote their runbooks.</li>
+        </ul>
+      </div>
+
+      <div class="job">
+        <h3>Network Assistant</h3>
+        <div class="meta">San Xavier District · Tucson, AZ · Nov 2018 – Apr 2023</div>
+        <ul>
+          <li>Rebuilt the organization's outdated MECM (SCCM) and WSUS servers, centralizing device management and raising IT productivity by about 50%.</li>
+          <li>Enabled remote support, network OS imaging, patch deployment, and compliance monitoring across the fleet.</li>
+          <li>Maintained and troubleshot servers, VMs, desktops, laptops, printers, and switches in a Windows domain environment.</li>
+          <li>Managed user accounts and server backups with Barracuda Backup.</li>
+          <li>Automated Windows Server inventory, configuration, and policy documentation with PowerShell to support audits.</li>
+          <li>Deployed network monitoring to track device uptime and downtime.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="skills">
+    <div class="wrap">
+      <div class="section-label">// skills</div>
+      <h2>Skills</h2>
+      <div class="skills">
+        <div class="skill-group">
+          <h3>Systems</h3>
+          <div class="tags">
+            <span class="tag">Windows Server</span><span class="tag">Active Directory</span><span class="tag">Group Policy</span>
+            <span class="tag">Hyper-V</span><span class="tag">Ubuntu Linux</span><span class="tag">Microsoft 365</span><span class="tag">Task Scheduler</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Cloud</h3>
+          <div class="tags">
+            <span class="tag">Azure</span><span class="tag">Entra ID</span><span class="tag">CloudWatch Logs Insights</span><span class="tag">CloudTrail</span>
+            <span class="tag">ECS / Fargate</span><span class="tag">AWS IoT</span><span class="tag">S3</span><span class="tag">CloudFront</span><span class="tag">GCP</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Networking &amp; Security</h3>
+          <div class="tags">
+            <span class="tag">TCP/IP</span><span class="tag">DNS</span><span class="tag">DHCP</span><span class="tag">TLS / PKI</span>
+            <span class="tag">Firewalls</span><span class="tag">Proxies / SOCKS5</span><span class="tag">F5 BIG-IP</span><span class="tag">MQTT</span><span class="tag">Wireshark</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Endpoint Management &amp; Backup</h3>
+          <div class="tags">
+            <span class="tag">MECM (SCCM)</span><span class="tag">WSUS</span><span class="tag">OS imaging</span><span class="tag">Patch deployment</span>
+            <span class="tag">Compliance monitoring</span><span class="tag">Windows Server Backup</span><span class="tag">Barracuda Backup</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Scripting &amp; Automation</h3>
+          <div class="tags">
+            <span class="tag">PowerShell</span><span class="tag">Python</span><span class="tag">Bash</span><span class="tag">SQL</span>
+            <span class="tag">C# / .NET</span><span class="tag">Blazor</span><span class="tag">PHP / Laravel</span><span class="tag">GitHub Actions</span><span class="tag">Docker</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <h3>Databases &amp; Operations</h3>
+          <div class="tags">
+            <span class="tag">PostgreSQL</span><span class="tag">SQL Server</span><span class="tag">Query tuning</span><span class="tag">Monitoring &amp; alerting</span>
+            <span class="tag">Root-cause analysis</span><span class="tag">Runbooks</span><span class="tag">Salesforce</span><span class="tag">SLA management</span>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section id="contact" class="contact" aria-labelledby="contact-heading">
-      <h2 id="contact-heading">Contact</h2>
-      <p class="contact-line">Have a project or a question? I'd like to hear about it.</p>
-      <!-- REPLACE: your public contact links -->
-      <ul class="contact-links">
-        <li><a href="mailto:you@example.com">you@example.com</a></li>
-        <li><a href="https://github.com/your-username">GitHub</a></li>
-        <li><a href="https://www.linkedin.com/in/your-username">LinkedIn</a></li>
+  <section id="projects">
+    <div class="wrap">
+      <div class="section-label">// projects</div>
+      <h2>Projects</h2>
+      <div class="projects">
+
+        <div class="project featured">
+          <div class="kicker">featured · you're looking at it</div>
+          <h3>CI/CD pipeline for this site</h3>
+          <div class="pipeline">
+            <span class="node">git push</span><span class="arrow">→</span>
+            <span class="node">GitHub Actions</span><span class="arrow">→</span>
+            <span class="node">S3 (private)</span><span class="arrow">→</span>
+            <span class="node">CloudFront invalidation</span><span class="arrow">→</span>
+            <span class="node">live</span>
+          </div>
+          <p>
+            Every push to <code>main</code> deploys this site automatically. GitHub Actions syncs the files
+            to a private S3 bucket that only CloudFront can read (Origin Access Control), then clears the
+            CloudFront cache so changes are live within about a minute. The deploy identity is a dedicated
+            IAM user limited to this one bucket and distribution.
+          </p>
+          <div class="tags">
+            <span class="tag">GitHub Actions</span><span class="tag">AWS S3</span><span class="tag">CloudFront</span>
+            <span class="tag">IAM least privilege</span><span class="tag">YAML</span>
+          </div>
+          <a href="#pipeline" style="margin-top:16px;font-family:var(--mono);font-size:14px;">read how it works →</a>
+        </div>
+
+        <div class="project">
+          <div class="kicker">automation</div>
+          <h3>Azure AD training environments</h3>
+          <p>Automated the provisioning of isolated Active Directory training environments in Azure, with runbooks so every build is repeatable and auditable.</p>
+          <div class="tags"><span class="tag">Azure</span><span class="tag">Active Directory</span><span class="tag">PowerShell</span></div>
+        </div>
+
+        <div class="project">
+          <div class="kicker">automation</div>
+          <h3>Golden-config fleet tooling</h3>
+          <p>PowerShell tools that convert XML device configurations to CSV for review and apply a standard configuration across mixed-version fleets, saving about 50 minutes per bulk update and reducing user error.</p>
+          <div class="tags"><span class="tag">PowerShell</span><span class="tag">XML</span><span class="tag">CSV</span></div>
+        </div>
+
+        <div class="project">
+          <div class="kicker">infrastructure</div>
+          <h3>SCCM &amp; WSUS rebuild</h3>
+          <p>Rebuilt an outdated MECM (SCCM) and WSUS setup to centralize patching, network OS imaging, compliance monitoring, and remote support, raising IT productivity by about 50%.</p>
+          <div class="tags"><span class="tag">MECM</span><span class="tag">WSUS</span><span class="tag">Windows Server</span></div>
+        </div>
+
+        <div class="project">
+          <div class="kicker">ASU capstone</div>
+          <h3>Ordering application</h3>
+          <p>Built and deployed a load-balanced web application with a SQL database and a secure employee dashboard.</p>
+          <div class="tags"><span class="tag">PHP / Laravel</span><span class="tag">Linux</span><span class="tag">Docker</span><span class="tag">SQL</span></div>
+        </div>
+
+        <div class="project">
+          <div class="kicker">observability</div>
+          <h3>CloudWatch query library</h3>
+          <p>A reusable set of CloudWatch Logs Insights queries for traffic counts, source IPs, status codes, latency percentiles, and event throughput, so repeat incident questions get answered quickly and consistently.</p>
+          <div class="tags"><span class="tag">CloudWatch Logs Insights</span><span class="tag">AWS</span><span class="tag">Incident analysis</span></div>
+        </div>
+
+        <div class="project">
+          <div class="kicker">automation · in progress</div>
+          <h3>Operational health reporting</h3>
+          <p>PowerShell-generated HTML status reports that roll up scheduled tasks, services, logs, and health metrics into a short summary with the details underneath.</p>
+          <div class="tags"><span class="tag">PowerShell</span><span class="tag">HTML</span><span class="tag">Task Scheduler</span></div>
+        </div>
+
+      </div>
+      <p style="margin-top:24px;color:var(--muted);font-size:15px;">
+        <span style="font-family:var(--mono);color:var(--accent);">now building →</span>
+        a local Blazor app for configuration diff, audit, and analysis, deployed through a CI/CD pipeline like this one.
+      </p>
+    </div>
+  </section>
+
+  <section id="pipeline">
+    <div class="wrap">
+      <div class="section-label">// pipeline</div>
+      <h2>How this site ships</h2>
+      <p class="intro">
+        This site is a small, real continuous-delivery setup. There is no manual upload step:
+        a commit to <code>main</code> is the deploy. Here's how the pieces fit together.
+      </p>
+
+      <div class="arch">
+        <div class="arch-node"><b>Developer</b><span>edits HTML, commits</span></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><b>GitHub</b><span>push to main</span></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><b>GitHub Actions</b><span>runner on ubuntu-latest</span></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><b>Amazon S3</b><span>private origin bucket</span></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><b>CloudFront</b><span>HTTPS + global edge cache</span></div>
+      </div>
+
+      <h3 class="sub">What happens on every push</h3>
+      <ol class="steps">
+        <li><b>Trigger.</b> A push to <code>main</code> (or a manual "Run workflow" click) starts the <code>Deploy site</code> workflow. A concurrency group makes sure two deploys never run on top of each other.</li>
+        <li><b>Check out.</b> The runner pulls the exact commit that was pushed, so what's deployed always matches what's in Git.</li>
+        <li><b>Authenticate.</b> The workflow signs in to AWS with credentials stored as encrypted GitHub secrets. They're never in the repo, and they're masked in logs.</li>
+        <li><b>Sync to S3.</b> <code>aws s3 sync --delete</code> uploads only changed files and removes anything no longer in the repo, so the bucket mirrors the <code>site/</code> folder exactly.</li>
+        <li><b>Invalidate the cache.</b> A CloudFront invalidation tells every edge location to drop its cached copy, so visitors get the new version within about a minute.</li>
+      </ol>
+
+      <h3 class="sub">Design decisions</h3>
+      <div class="decisions">
+        <div class="decision">
+          <h4>Private bucket, CloudFront only</h4>
+          <p>The S3 bucket blocks all public access. CloudFront reads it through Origin Access Control, and a bucket policy only trusts this one distribution. Nobody can bypass HTTPS or the cache by hitting S3 directly.</p>
+        </div>
+        <div class="decision">
+          <h4>Least-privilege deploy identity</h4>
+          <p>The pipeline's IAM identity can list, write, and delete objects in this one bucket and create invalidations on this one distribution, and nothing else. A leaked key couldn't touch anything beyond the site.</p>
+        </div>
+        <div class="decision">
+          <h4>Secrets vs. variables</h4>
+          <p>Access keys live in GitHub <em>secrets</em>. The bucket name, distribution ID, and region are plain repository <em>variables</em>, since they aren't sensitive. The workflow file has nothing environment-specific hard-coded.</p>
+        </div>
+        <div class="decision">
+          <h4>No build step (yet)</h4>
+          <p>The site is plain HTML and CSS, so the pipeline goes straight from commit to deploy. Adding a framework later just means inserting install, test, and build steps before the sync.</p>
+        </div>
+      </div>
+
+      <h3 class="sub">The workflow, trimmed</h3>
+<pre class="code"><span class="c"># .github/workflows/deploy.yml</span>
+<span class="k">on</span>:
+  <span class="k">push</span>: { <span class="k">branches</span>: [main] }
+  <span class="k">workflow_dispatch</span>:
+
+<span class="k">jobs</span>:
+  <span class="k">deploy</span>:
+    <span class="k">runs-on</span>: ubuntu-latest
+    <span class="k">environment</span>: production
+    <span class="k">steps</span>:
+      - <span class="k">uses</span>: actions/checkout@v4
+      - <span class="k">uses</span>: aws-actions/configure-aws-credentials@v4
+        <span class="k">with</span>:
+          <span class="k">aws-access-key-id</span>: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          <span class="k">aws-secret-access-key</span>: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          <span class="k">aws-region</span>: ${{ vars.AWS_REGION }}
+      - <span class="k">run</span>: aws s3 sync site/ s3://${{ vars.S3_BUCKET }} --delete
+      - <span class="k">run</span>: aws cloudfront create-invalidation --distribution-id ${{ vars.CLOUDFRONT_DIST_ID }} --paths "/*"</pre>
+
+      <h3 class="sub">What I learned building it</h3>
+      <ul class="learned">
+        <li><b>Read the log inputs, not just the error.</b> The first deploy failed with "could not load credentials". The step log listed the region but no key inputs, which showed the secrets weren't reaching the job. Fixing where they were stored solved it.</li>
+        <li><b>Paths are exact.</b> GitHub only runs workflows from <code>.github/workflows/</code>. One extra letter in the folder name and nothing runs, with no error.</li>
+        <li><b>Work within the account you have.</b> OIDC (short-lived, keyless credentials) is the preferred way to authenticate, but this AWS account's feature set didn't allow adding an identity provider, so I used a tightly scoped IAM user instead and planned the move to OIDC.</li>
       </ul>
-    </section>
-  </main>
 
-  <footer class="site-footer">
-    <p>&copy; 2026 Your Name</p>
+      <h3 class="sub">Roadmap</h3>
+      <div class="roadmap">
+        <div class="rm"><span class="dot done"></span>Automated deploy on push to main</div>
+        <div class="rm"><span class="dot"></span>Pull-request checks (HTML validation, link checking) with branch protection</div>
+        <div class="rm"><span class="dot"></span>Staging environment with manual approval before production</div>
+        <div class="rm"><span class="dot"></span>Switch to OIDC for keyless, short-lived AWS credentials</div>
+        <div class="rm"><span class="dot"></span>Define the bucket, distribution, and IAM in Terraform</div>
+        <div class="rm"><span class="dot"></span>Custom domain with an ACM certificate</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="education">
+    <div class="wrap">
+      <div class="section-label">// education</div>
+      <h2>Education</h2>
+      <div class="edu">
+        <h3>B.S. Information Technology, Information Systems concentration</h3>
+        <div class="meta">Arizona State University · Tempe, AZ · May 2023 · GPA 3.73</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" class="contact">
+    <div class="wrap">
+      <div class="section-label">// contact</div>
+      <h2>Let's talk</h2>
+      <p>Interested in working together, or have a question about anything here? Email is the best way to reach me.</p>
+      <div class="actions">
+        <a class="btn primary" href="mailto:brawley24antone@gmail.com">brawley24antone@gmail.com</a>
+        <a class="btn" href="https://www.linkedin.com/in/brawley-antone-aa748aab" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="btn" href="https://github.com/Brawlster397" target="_blank" rel="noopener">github.com/Brawlster397</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <span>© <span id="year">2026</span> Brawley Antone · Tucson, AZ</span>
+      <span>deployed via GitHub Actions → S3 → CloudFront</span>
+    </div>
   </footer>
+
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
 </body>
 </html>
