@@ -142,7 +142,20 @@
     footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 13px; font-family: var(--mono); }
     footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
+    /* Live weather card */
+    .weather-live { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 40px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; margin: 8px 0 18px; }
+    .wx-main { display: flex; align-items: center; gap: 14px; }
+    .wx-icon { font-size: 40px; line-height: 1; }
+    .wx-temp { font-family: var(--mono); font-size: 34px; font-weight: 700; color: #fff; line-height: 1.1; }
+    .wx-cond { color: var(--muted); font-size: 14px; }
+    .wx-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 28px; }
+    .wx-stats dt { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .wx-stats dd { font-family: var(--mono); font-size: 15px; color: var(--accent); }
+    .wx-stale .wx-temp, .wx-stale .wx-stats dd { color: var(--muted); }
+    .wx-credit { margin-top: 14px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
     @media (max-width: 760px) {
+      .wx-stats { grid-template-columns: repeat(2, auto); }
       nav ul { display: none; }
       .hero { padding: 72px 0 56px; }
       .stats { grid-template-columns: repeat(2, 1fr); }
@@ -327,6 +340,44 @@
           <a href="#pipeline" style="margin-top:16px;font-family:var(--mono);font-size:14px;">read how it works →</a>
         </div>
 
+        <div class="project featured">
+          <div class="kicker">live · serverless data pipeline</div>
+          <h3>Hourly weather ingest</h3>
+          <div class="weather-live" id="weather" aria-live="polite">
+            <div class="wx-main">
+              <span class="wx-icon" id="wx-icon" aria-hidden="true">…</span>
+              <div>
+                <div class="wx-temp" id="wx-temp">--°F</div>
+                <div class="wx-cond" id="wx-cond">loading Tucson weather…</div>
+              </div>
+            </div>
+            <dl class="wx-stats">
+              <div><dt>feels like</dt><dd id="wx-feels">--</dd></div>
+              <div><dt>humidity</dt><dd id="wx-hum">--</dd></div>
+              <div><dt>wind</dt><dd id="wx-wind">--</dd></div>
+              <div><dt>updated</dt><dd id="wx-updated">--</dd></div>
+            </dl>
+          </div>
+          <div class="pipeline">
+            <span class="node">EventBridge Scheduler</span><span class="arrow">→</span>
+            <span class="node">Lambda</span><span class="arrow">→</span>
+            <span class="node">DynamoDB + S3</span><span class="arrow">→</span>
+            <span class="node">CloudFront</span><span class="arrow">→</span>
+            <span class="node">this card</span>
+          </div>
+          <p>
+            Every hour a scheduled Lambda pulls current conditions for Tucson, stores the reading in DynamoDB
+            for history, and writes a small <code>latest.json</code> to the site bucket, so page views never touch
+            the database. All of it is defined in Terraform, the Lambda ships through GitHub Actions using OIDC
+            (no stored access keys), and it runs inside the AWS free tier.
+          </p>
+          <div class="tags">
+            <span class="tag">AWS Lambda</span><span class="tag">DynamoDB</span><span class="tag">EventBridge Scheduler</span>
+            <span class="tag">Terraform</span><span class="tag">GitHub Actions OIDC</span><span class="tag">Python</span>
+          </div>
+          <div class="wx-credit">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</div>
+        </div>
+
         <div class="project">
           <div class="kicker">automation</div>
           <h3>Azure AD training environments</h3>
@@ -499,6 +550,52 @@
 
   <script>
     document.getElementById("year").textContent = new Date().getFullYear();
+
+    // Live weather card: reads the JSON the hourly Lambda writes to S3.
+    (function () {
+      const WMO = {
+        0: ["☀️", "Clear"], 1: ["🌤️", "Mainly clear"], 2: ["⛅", "Partly cloudy"], 3: ["☁️", "Overcast"],
+        45: ["🌫️", "Fog"], 48: ["🌫️", "Freezing fog"],
+        51: ["🌦️", "Light drizzle"], 53: ["🌦️", "Drizzle"], 55: ["🌦️", "Heavy drizzle"],
+        56: ["🌧️", "Freezing drizzle"], 57: ["🌧️", "Freezing drizzle"],
+        61: ["🌧️", "Light rain"], 63: ["🌧️", "Rain"], 65: ["🌧️", "Heavy rain"],
+        66: ["🌧️", "Freezing rain"], 67: ["🌧️", "Freezing rain"],
+        71: ["🌨️", "Light snow"], 73: ["🌨️", "Snow"], 75: ["❄️", "Heavy snow"], 77: ["🌨️", "Snow grains"],
+        80: ["🌦️", "Rain showers"], 81: ["🌧️", "Rain showers"], 82: ["⛈️", "Violent rain showers"],
+        85: ["🌨️", "Snow showers"], 86: ["🌨️", "Heavy snow showers"],
+        95: ["⛈️", "Thunderstorm"], 96: ["⛈️", "Thunderstorm with hail"], 99: ["⛈️", "Thunderstorm with hail"]
+      };
+      const NIGHT = { 0: "🌙", 1: "🌙" };
+      const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      const $ = (id) => document.getElementById(id);
+      const num = (n) => (typeof n === "number" ? Math.round(n) : "--");
+
+      fetch("/weather/latest.json", { cache: "no-store" })
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then((d) => {
+          const c = d.current || {};
+          const [icon, label] = WMO[c.weather_code] || ["🌡️", "Current conditions"];
+          $("wx-icon").textContent = c.is_day === 0 && NIGHT[c.weather_code] ? NIGHT[c.weather_code] : icon;
+          $("wx-temp").textContent = num(c.temperature_2m) + "°F";
+          $("wx-cond").textContent = label + " in Tucson, AZ";
+          $("wx-feels").textContent = num(c.apparent_temperature) + "°F";
+          $("wx-hum").textContent = num(c.relative_humidity_2m) + "%";
+          const dir = typeof c.wind_direction_10m === "number" ? DIRS[Math.round(c.wind_direction_10m / 45) % 8] + " " : "";
+          $("wx-wind").textContent = dir + num(c.wind_speed_10m) + " mph";
+          const t = new Date(d.updated_utc);
+          if (!isNaN(t)) {
+            $("wx-updated").textContent = t.toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" }) + " MST";
+            if (Date.now() - t > 3 * 3600 * 1000) {
+              $("weather").classList.add("wx-stale");
+              $("wx-cond").textContent += " · last reading is over 3 hours old";
+            }
+          }
+        })
+        .catch(() => {
+          $("wx-icon").textContent = "📡";
+          $("wx-cond").textContent = "Live weather is temporarily unavailable.";
+        });
+    })();
   </script>
 </body>
 </html>
