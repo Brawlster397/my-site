@@ -4,9 +4,14 @@ variable "region" {
 }
 
 variable "github_repo" {
-  description = "owner/name of the repo allowed to assume the role."
+  description = <<-EOT
+    Repo allowed to assume the role, as it appears in the OIDC sub claim.
+    This repo uses immutable subjects (owner@id/name@id), so a recreated repo
+    with the same name can't assume the role. Check with:
+    gh api repos/Brawlster397/my-site/actions/oidc/customization/sub
+  EOT
   type        = string
-  default     = "Brawlster397/my-site"
+  default     = "Brawlster397@17056096/my-site@1490289307"
 }
 
 variable "site_bucket_name" {

@@ -5,7 +5,7 @@ name: Deploy weather Lambda
 # Terraform in tf/weather/.
 on:
   push:
-    branches: [main, infra/terraform-dns-cert]   # TEMP: branch entry is for testing OIDC, remove before merge
+    branches: [main]
     paths: ["lambda/weather_ingest/**", ".github/workflows/deploy-weather-lambda.yml"]
   workflow_dispatch:
 
