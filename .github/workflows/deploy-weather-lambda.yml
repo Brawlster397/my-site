@@ -5,9 +5,13 @@ name: Deploy weather Lambda
 # Terraform in tf/weather/.
 on:
   push:
-    branches: [main]
-    paths: ["lambda/weather_ingest/**"]
+    branches: [main, infra/terraform-dns-cert]   # TEMP: branch entry is for testing OIDC, remove before merge
+    paths: ["lambda/weather_ingest/**", ".github/workflows/deploy-weather-lambda.yml"]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # lets the job request an OIDC token to assume the AWS role
 
 env:
   FUNCTION_NAME: weather-ingest
@@ -16,15 +20,14 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: production   # same environment as deploy.yml, so the AWS secrets resolve
+    environment: production   # the role's trust policy only accepts this environment
     steps:
       - uses: actions/checkout@v4
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Check the code compiles
