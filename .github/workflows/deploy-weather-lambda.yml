@@ -1,0 +1,55 @@
+name: Deploy weather Lambda
+
+# Ships new Lambda code whenever handler.py changes on main.
+# The infrastructure itself (table, role, schedule) is created once with
+# Terraform in tf/weather/.
+on:
+  push:
+    branches: [main]
+    paths: ["lambda/weather_ingest/**", ".github/workflows/deploy-weather-lambda.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # lets the job request an OIDC token to assume the AWS role
+
+env:
+  FUNCTION_NAME: weather-ingest
+  AWS_REGION: us-east-2   # same region as the site bucket and tf/weather/terraform.tfvars
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production   # the role's trust policy only accepts this environment
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check the code compiles
+        run: python3 -m py_compile lambda/weather_ingest/handler.py
+
+      - name: Package
+        run: cd lambda/weather_ingest && zip -j ../../weather_ingest.zip handler.py
+
+      - name: Update function code
+        run: |
+          aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file fileb://weather_ingest.zip \
+            --publish > /dev/null
+          aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+
+      - name: Smoke test (runs it once for real)
+        run: |
+          aws lambda invoke --function-name "$FUNCTION_NAME" out.json \
+            --query FunctionError --output text > fn_error.txt
+          cat out.json; echo
+          if [ "$(cat fn_error.txt)" != "None" ]; then
+            echo "::error::Lambda returned an error after deploy"
+            exit 1
+          fi
