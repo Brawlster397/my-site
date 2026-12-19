@@ -3,6 +3,10 @@
 latest.json also carries the last 24 hours of temperatures, read back from
 DynamoDB, so the site can draw a chart without ever calling the database.
 
+If HEARTBEAT_URL is set (a healthchecks.io ping URL), each successful run pings
+it and each failed run pings HEARTBEAT_URL/fail, so a missed or failing hour
+raises an alert from outside AWS.
+
 Triggered by EventBridge Scheduler. Uses only the Python standard library plus
 boto3, which is already included in the Lambda Python runtime, so the deploy
 zip is just this one file.
@@ -24,6 +28,7 @@ LOCATION = os.environ.get("LOCATION_NAME", "tucson")
 LATITUDE = os.environ.get("LATITUDE", "32.2226")
 LONGITUDE = os.environ.get("LONGITUDE", "-110.9747")
 HISTORY_HOURS = int(os.environ.get("HISTORY_HOURS", "24"))
+HEARTBEAT_URL = os.environ.get("HEARTBEAT_URL", "").strip()
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 FIELDS = [
@@ -110,7 +115,35 @@ def history_since(ts: str, hours: int = HISTORY_HOURS) -> str:
     return (now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%MZ")
 
 
+def ping_heartbeat(suffix: str = "", body: dict | None = None) -> None:
+    """Tell healthchecks.io how this run went. Never raises.
+
+    A failed ping must not fail the run (or hide the real error), so every
+    exception is logged and swallowed. The optional body shows up in the
+    check's log on healthchecks.io.
+    """
+    if not HEARTBEAT_URL:
+        return
+    try:
+        data = json.dumps(body or {}, default=to_json_safe).encode("utf-8")
+        req = urllib.request.Request(HEARTBEAT_URL + suffix, data=data, method="POST")
+        with urllib.request.urlopen(req, timeout=5):
+            pass
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"warning": "heartbeat_failed", "error": str(exc)}))
+
+
 def handler(event, context):
+    try:
+        result = run()
+    except Exception as exc:
+        ping_heartbeat("/fail", {"error": f"{type(exc).__name__}: {exc}"})
+        raise  # still fail the invocation, so the scheduler retries and CI sees it
+    ping_heartbeat(body=result)
+    return result
+
+
+def run():
     data = fetch_current()
     current = data["current"]
     units = data.get("current_units", {})

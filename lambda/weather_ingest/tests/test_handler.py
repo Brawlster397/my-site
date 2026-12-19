@@ -136,3 +136,79 @@ def test_handler_still_writes_latest_when_query_fails(aws, monkeypatch, capsys):
     assert "history" not in doc and doc["current"]["temperature_2m"] == 71
     assert result["history_points"] == 0
     assert "history_unavailable" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------ heartbeat
+
+class FakeUrlopen:
+    """Records heartbeat requests instead of sending them."""
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def __call__(self, req, timeout=None):
+        if self.fail:
+            raise OSError("connection refused")
+        self.calls.append({"url": req.full_url, "method": req.get_method(),
+                           "body": json.loads(req.data), "timeout": timeout})
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_heartbeat_pinged_after_successful_run(aws, monkeypatch):
+    h, _ = aws
+    monkeypatch.setattr(h, "HEARTBEAT_URL", "https://hc-ping.com/test-uuid")
+    monkeypatch.setattr(h, "fetch_current", lambda: open_meteo("2026-12-19T06:00", 71.0))
+    fake = FakeUrlopen()
+    monkeypatch.setattr(h.urllib.request, "urlopen", fake)
+
+    result = h.handler({}, None)
+
+    assert len(fake.calls) == 1
+    call = fake.calls[0]
+    assert call["url"] == "https://hc-ping.com/test-uuid"
+    assert call["method"] == "POST" and call["timeout"] == 5
+    assert call["body"]["stored"] == result["stored"]
+
+
+def test_heartbeat_fail_ping_and_error_still_raised(aws, monkeypatch):
+    h, _ = aws
+    monkeypatch.setattr(h, "HEARTBEAT_URL", "https://hc-ping.com/test-uuid")
+
+    def broken():
+        raise TimeoutError("Open-Meteo timed out")
+    monkeypatch.setattr(h, "fetch_current", broken)
+    fake = FakeUrlopen()
+    monkeypatch.setattr(h.urllib.request, "urlopen", fake)
+
+    with pytest.raises(TimeoutError):
+        h.handler({}, None)
+    assert [c["url"] for c in fake.calls] == ["https://hc-ping.com/test-uuid/fail"]
+    assert "Open-Meteo timed out" in fake.calls[0]["body"]["error"]
+
+
+def test_failed_heartbeat_does_not_fail_the_run(aws, monkeypatch, capsys):
+    h, _ = aws
+    monkeypatch.setattr(h, "HEARTBEAT_URL", "https://hc-ping.com/test-uuid")
+    monkeypatch.setattr(h, "fetch_current", lambda: open_meteo("2026-12-19T06:00", 71.0))
+    monkeypatch.setattr(h.urllib.request, "urlopen", FakeUrlopen(fail=True))
+
+    result = h.handler({}, None)
+    assert result["stored"] == "2026-12-19T06:00Z"
+    assert latest_json()["current"]["temperature_2m"] == 71
+    assert "heartbeat_failed" in capsys.readouterr().out
+
+
+def test_no_heartbeat_when_url_unset(aws, monkeypatch):
+    h, _ = aws
+    monkeypatch.setattr(h, "HEARTBEAT_URL", "")
+    monkeypatch.setattr(h, "fetch_current", lambda: open_meteo("2026-12-19T06:00", 71.0))
+    fake = FakeUrlopen()
+    monkeypatch.setattr(h.urllib.request, "urlopen", fake)
+
+    h.handler({}, None)
+    assert fake.calls == []
