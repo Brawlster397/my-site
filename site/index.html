@@ -129,6 +129,7 @@
     .learned li::before { content: "›"; position: absolute; left: 4px; color: var(--accent); font-weight: 700; }
     .roadmap { display: grid; gap: 10px; }
     .rm { display: flex; align-items: center; gap: 12px; color: var(--text); }
+    .status-link { margin-top: 18px; color: var(--muted); font-size: 15px; }
     .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
     .dot.done { background: var(--accent); border-color: var(--accent); }
 
@@ -532,11 +533,12 @@
         <div class="rm"><span class="dot done"></span>Distribution, DNS, and IAM defined in Terraform</div>
         <div class="rm"><span class="dot done"></span>Unit tests in CI that block a bad Lambda deploy</div>
         <div class="rm"><span class="dot done"></span>Versioned releases with a changelog, published from Git tags</div>
-        <div class="rm"><span class="dot done"></span>External uptime and freshness monitoring (UptimeRobot + healthchecks.io)</div>
+        <div class="rm"><span class="dot done"></span><span>External uptime and freshness monitoring (UptimeRobot + healthchecks.io, <a href="https://stats.uptimerobot.com/n1VtNtZBCI" target="_blank" rel="noopener">live status page</a>)</span></div>
         <div class="rm"><span class="dot"></span>Pull-request checks (HTML validation, link checking) with branch protection</div>
         <div class="rm"><span class="dot"></span>Bring the S3 bucket under Terraform, with remote state</div>
         <div class="rm"><span class="dot"></span>Staging environment with manual approval before production</div>
       </div>
+      <p class="status-link">Is it up right now? The <a href="https://stats.uptimerobot.com/n1VtNtZBCI" target="_blank" rel="noopener">public status page</a> shows live uptime for the site and the weather feed, checked every 5 minutes from outside AWS.</p>
     </div>
   </section>
 
@@ -567,7 +569,7 @@
   <footer>
     <div class="wrap">
       <span>© <span id="year">2026</span> Brawley Antone · Tucson, AZ</span>
-      <span>deployed via GitHub Actions → S3 → CloudFront</span>
+      <span>deployed via GitHub Actions → S3 → CloudFront · <a href="https://stats.uptimerobot.com/n1VtNtZBCI" target="_blank" rel="noopener">status</a></span>
     </div>
   </footer>
 
