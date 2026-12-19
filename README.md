@@ -60,6 +60,23 @@ Infrastructure changes (anything under `tf/`) are applied by hand with
 them. For example, the Lambda's `dynamodb:Query` permission had to exist
 before the 24-hour chart code shipped.
 
+## Monitoring
+
+Two outside services watch the site, so an AWS-wide problem can't silence
+the alerts:
+
+| Check | Service | Catches | Alerts |
+| --- | --- | --- | --- |
+| Keyword `Brawley Antone` on `https://brawleyantone.net/` | UptimeRobot, every 5 min | Site down, DNS/TLS/CloudFront broken, wrong page served | Email + mobile app |
+| Keyword `temperature_2m` on `/weather/latest.json` | UptimeRobot, every 5 min | Weather file missing or broken | Email + mobile app |
+| Heartbeat from the Lambda, 1 h period + 30 min grace | healthchecks.io | A missed hourly run, or a run that failed | Email (+ phone) |
+
+The Lambda pings its healthchecks.io URL after each successful run, and
+`<url>/fail` when a run throws. A ping that fails is logged and ignored, so
+monitoring can never break the pipeline. The URL comes from the Terraform
+variable `heartbeat_url`. It's a secret, so it lives in the gitignored
+`tf/weather/heartbeat.auto.tfvars`, never in `terraform.tfvars`.
+
 ## Releases and versioning
 
 Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking
