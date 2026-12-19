@@ -1,0 +1,147 @@
+name: PR review
+
+# Runs on every pull request into main:
+#   1. checks     unit tests, gitleaks (secrets) and Checkov (Terraform). No secrets.
+#   2. ai-review  Claude reads the diff + findings. Holds the API key, read-only token.
+#   3. comment    posts the review on the PR. Write token, never sees the API key.
+#
+# Security model (the repo is public, so anyone can open a PR):
+#   - Triggered by pull_request, never pull_request_target: runs from forks get
+#     no secrets and a read-only token.
+#   - ai-review and comment only run for branches in this repo, not forks.
+#   - The job holding the API key can't write to the repo; the job that can
+#     write never sees the key. AI output is advisory and @mentions are neutralised.
+#   - Only leaked secrets fail the run. Checkov and the AI review never block a merge.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: "8.28.0"
+  CHECKOV_VERSION: "3.3.26"
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  checks:
+    name: Tests and scanners
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # gitleaks scans the PR's commits, so it needs history
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install tools (pinned versions, gitleaks checksum verified)
+        run: |
+          pip install --quiet pytest boto3 "moto[dynamodb,s3]" "checkov==${CHECKOV_VERSION}"
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          sudo install gitleaks /usr/local/bin/gitleaks
+
+      - name: Unit tests
+        run: python -m pytest -q lambda/weather_ingest/tests scripts/pr_review/tests
+
+      - name: gitleaks (commits in this PR)
+        run: |
+          gitleaks git --config .gitleaks.toml --log-opts="${BASE_SHA}..${HEAD_SHA}" \
+            --redact --report-format json --report-path gitleaks.json --exit-code 0 .
+
+      - name: Checkov (Terraform)
+        run: |
+          checkov -d tf --framework terraform --quiet --compact --skip-download \
+            -o json --soft-fail > checkov.json || echo '{}' > checkov.json
+
+      - name: Diff of this PR
+        run: |
+          git diff --name-only "${BASE_SHA}...${HEAD_SHA}" > changed.txt
+          git diff "${BASE_SHA}...${HEAD_SHA}" > pr.diff
+
+      - name: Summarize findings
+        run: |
+          python scripts/pr_review/review.py summarize \
+            --gitleaks gitleaks.json --checkov checkov.json \
+            --changed changed.txt --diff pr.diff \
+            --out findings.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr-review-inputs
+          path: |
+            findings.json
+            pr.diff
+          retention-days: 3
+
+      - name: Fail if a secret was committed
+        run: python scripts/pr_review/review.py gate --findings findings.json
+
+  ai-review:
+    name: Claude review
+    needs: checks
+    # Run even when the secrets gate failed, so the comment explains why.
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-review-inputs
+
+      - name: Ask Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_REVIEW_MODEL: ${{ vars.AI_REVIEW_MODEL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 scripts/pr_review/review.py ai --findings findings.json --diff pr.diff --out review.md
+          cat review.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr-review-comment
+          path: review.md
+          retention-days: 3
+
+  comment:
+    name: Post review comment
+    needs: ai-review
+    if: ${{ !cancelled() && needs.ai-review.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-review-comment
+
+      - name: Create or update the review comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # One comment per PR, updated on each push, found by its hidden marker.
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+                 --jq '.[] | select(.body | startswith("<!-- ai-pr-review -->")) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$id" -F body=@review.md > /dev/null
+            echo "Updated comment $id"
+          else
+            gh api --method POST "repos/$REPO/issues/$PR/comments" -F body=@review.md > /dev/null
+            echo "Posted a new comment"
+          fi

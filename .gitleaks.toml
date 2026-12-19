@@ -1,0 +1,9 @@
+# gitleaks config for this repo: the default rules, plus a short allowlist.
+# Keep the allowlist narrow. Every entry needs a reason.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "AWS resource IDs in Terraform (CloudFront origin access control), not secrets"
+regexTarget = "line"
+regexes = ['''origin_access_control_id\s*=''']

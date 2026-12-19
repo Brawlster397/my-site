@@ -36,7 +36,9 @@ every hour
 | `tf/` | Terraform for the Route 53 zone, ACM certificate and CloudFront distribution. |
 | `tf/github-oidc/` | Terraform for the OIDC provider and the deploy role both workflows use. |
 | `tf/weather/` | Terraform for the DynamoDB table, Lambda, IAM role and hourly schedule. |
-| `.github/workflows/` | `deploy.yml` (site), `deploy-weather-lambda.yml` (Lambda), `release.yml` (releases). |
+| `.github/workflows/` | `deploy.yml` (site), `deploy-weather-lambda.yml` (Lambda), `pr-review.yml` (PR checks and AI review), `release.yml` (releases). |
+| `scripts/pr_review/` | The PR review script (`review.py`) and its tests. |
+| `.gitleaks.toml` | gitleaks config: the default rules plus a short, commented allowlist. |
 | `CHANGELOG.md` | What changed in each version. |
 
 See [`tf/README.md`](tf/README.md) for the Terraform details.
@@ -46,7 +48,7 @@ See [`tf/README.md`](tf/README.md) for the Terraform details.
 All changes go through a pull request into `main`:
 
 1. Create a branch, for example `feature/...`, `fix/...` or `docs/...`.
-2. Open a PR and merge it.
+2. Open a PR. **PR review** runs on it (see below), then merge.
 3. On merge, the workflows run on their own:
    - **Deploy site** runs on every push to `main`. It syncs `site/` to S3 and
      invalidates the CloudFront cache, so changes are live in about a minute.
@@ -59,6 +61,35 @@ Infrastructure changes (anything under `tf/`) are applied by hand with
 `terraform plan` and `terraform apply` **before** merging code that depends on
 them. For example, the Lambda's `dynamodb:Query` permission had to exist
 before the 24-hour chart code shipped.
+
+### PR review
+
+Every pull request into `main` gets three jobs:
+
+| Job | What it does | Can block a merge? |
+| --- | --- | --- |
+| Tests and scanners | Runs all unit tests, then **gitleaks** on the PR's commits and **Checkov** on `tf/`. Checkov results are narrowed to Terraform resources the PR actually changed. | Yes, if a test fails or gitleaks finds a secret |
+| Claude review | Sends the diff and the scanner findings (secret values removed) to Claude, which writes a ranked review: summary, issues with `file:line` and fixes, what looks good. | No, advisory |
+| Post review comment | Posts that review as one comment on the PR, updated on each push. | No |
+
+The repo is public, so the workflow assumes anyone can open a PR:
+
+- It uses the `pull_request` trigger, never `pull_request_target`, so runs
+  from forks get no secrets and a read-only token.
+- The Claude and comment jobs only run for branches in this repo.
+- The job that holds the API key has a read-only token; the job that can
+  write the comment never sees the key.
+- The diff is treated as untrusted data in the prompt, and `@mentions` in the
+  output are neutralised so the bot can't ping anyone.
+
+Setup: an `ANTHROPIC_API_KEY` repository secret (with a monthly spend limit
+set in the Anthropic console). The model defaults to `claude-sonnet-5-5`; set
+the repository variable `AI_REVIEW_MODEL` to change it. Without the key, the
+comment still posts with the scanner results.
+
+To allowlist a gitleaks false positive, add a narrow, commented entry to
+`.gitleaks.toml`. Never allowlist a real secret: remove it, rotate it, and
+rewrite the commits that added it.
 
 ## Monitoring
 
