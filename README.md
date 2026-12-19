@@ -71,6 +71,9 @@ the alerts:
 | Keyword `temperature_2m` on `/weather/latest.json` | UptimeRobot, every 5 min | Weather file missing or broken | Email + mobile app |
 | Heartbeat from the Lambda, 1 h period + 30 min grace | healthchecks.io | A missed hourly run, or a run that failed | Email (+ phone) |
 
+Public status page: <https://stats.uptimerobot.com/n1VtNtZBCI> (both
+UptimeRobot monitors), linked from the site's Pipeline section and footer.
+
 The Lambda pings its healthchecks.io URL after each successful run, and
 `<url>/fail` when a run throws. A ping that fails is logged and ignored, so
 monitoring can never break the pipeline. The URL comes from the Terraform

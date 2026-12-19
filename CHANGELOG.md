@@ -7,6 +7,13 @@ MINOR for new features, PATCH for fixes.
 Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
 notes from this file (see `.github/workflows/release.yml`).
 
+## [1.2.1] - 2026-12-19
+
+### Added
+- Links to the public UptimeRobot status page
+  (https://stats.uptimerobot.com/n1VtNtZBCI) in the site's Pipeline section,
+  roadmap and footer, and in `README.md`.
+
 ## [1.2.0] - 2026-12-19
 
 ### Added
@@ -64,6 +71,7 @@ First tagged version, covering everything built before versioning started.
 - WAF web ACL detached from the CloudFront distribution.
 - Experience section updated (Caterpillar role end date).
 
+[1.2.1]: https://github.com/Brawlster397/my-site/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Brawlster397/my-site/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Brawlster397/my-site/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Brawlster397/my-site/releases/tag/v1.0.0
