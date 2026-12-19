@@ -213,3 +213,35 @@ def test_text_after_thinking_block_is_used(monkeypatch):
             {"type": "thinking", "thinking": ""}, {"type": "text", "text": "### Summary\nok"}]}).encode())
     monkeypatch.setattr(review.urllib.request, "urlopen", ok)
     assert review.call_claude("hi", "sk-test") == "### Summary\nok"
+
+
+def test_null_block_type_does_not_crash(tmp_path, monkeypatch):
+    def odd(req, timeout=None):
+        return FakeResp(json.dumps({"stop_reason": None,
+                                    "content": [{"type": None}, "junk", {"type": "thinking"}]}).encode())
+    rc, text = run_ai(tmp_path, monkeypatch, "sk-test", odd)
+    assert rc == 0 and "no review text" in text and "blocks=none,thinking" in text
+
+
+def test_api_values_are_reduced_to_safe_labels(tmp_path, monkeypatch):
+    def nasty(req, timeout=None):
+        return FakeResp(json.dumps({"stop_reason": "<img src=x> @admin ![](http://evil)",
+                                    "content": []}).encode())
+    rc, text = run_ai(tmp_path, monkeypatch, "sk-test", nasty)
+    assert rc == 0 and "stop_reason=imgsrcxadminhttpevil" in text
+    assert "<img" not in text and "@admin" not in text and "](http" not in text
+
+
+def test_unexpected_runtime_error_text_is_not_posted(tmp_path, monkeypatch):
+    monkeypatch.setattr(review, "call_claude", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("secret detail sk-test")))
+    rc, text = run_ai(tmp_path, monkeypatch, "sk-test")
+    assert rc == 0 and "(RuntimeError)" in text and "secret detail" not in text
+
+
+def test_truncated_review_is_marked(monkeypatch):
+    def cut(req, timeout=None):
+        return FakeResp(json.dumps({"stop_reason": "max_tokens",
+                                    "content": [{"type": "text", "text": "### Summary\npartial"}]}).encode())
+    monkeypatch.setattr(review.urllib.request, "urlopen", cut)
+    out = review.call_claude("hi", "sk-test")
+    assert out.startswith("### Summary\npartial") and "cut off at the output limit" in out

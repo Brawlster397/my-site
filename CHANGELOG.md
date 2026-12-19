@@ -17,6 +17,15 @@ notes from this file (see `.github/workflows/release.yml`).
 - When the API returns no review text, the comment now says why
   (`stop_reason` and block types) instead of a bare `RuntimeError`.
 
+### Changed (from the bot's own review of this fix)
+- Only an `EmptyReviewError` raised by the script itself has its message
+  posted. Any other error shows just its type, and API-supplied values are
+  reduced to short lowercase labels before they reach the public comment.
+- A malformed response (such as a block with `"type": null`) degrades to a
+  scanner-only comment instead of crashing the step.
+- A review that hits the output limit is posted with a "cut off" note.
+- The API timeout is now 180 seconds, to fit longer generations.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
