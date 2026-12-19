@@ -33,6 +33,12 @@ jobs:
       - name: Check the code compiles
         run: python3 -m py_compile lambda/weather_ingest/handler.py
 
+      # Runs against moto's fake DynamoDB/S3; a failing test stops the deploy.
+      - name: Unit tests
+        run: |
+          pip install --quiet pytest boto3 "moto[dynamodb,s3]"
+          python3 -m pytest -q lambda/weather_ingest/tests
+
       - name: Package
         run: cd lambda/weather_ingest && zip -j ../../weather_ingest.zip handler.py
 
@@ -53,3 +59,11 @@ jobs:
             echo "::error::Lambda returned an error after deploy"
             exit 1
           fi
+          # 0 means the DynamoDB Query failed (usually: terraform apply in
+          # tf/weather/ hasn't added dynamodb:Query yet). The card still works.
+          points=$(python3 -c 'import json; print(json.load(open("out.json")).get("history_points", 0))')
+          if [ "$points" -eq 0 ]; then
+            echo "::error::latest.json was written without history (history_points=0)"
+            exit 1
+          fi
+          echo "history_points=$points"

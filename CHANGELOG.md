@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to this project are recorded here. Versions follow
+[Semantic Versioning](https://semver.org/): MAJOR for breaking changes,
+MINOR for new features, PATCH for fixes.
+
+Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
+notes from this file (see `.github/workflows/release.yml`).
+
+## [1.1.0] - 2026-12-19
+
+### Added
+- 24-hour temperature chart on the weather card, drawn as inline SVG from a
+  new `history` array in `weather/latest.json`. Gaps over 2 hours break the
+  line, and the chart hides itself when there are fewer than 3 points.
+- The weather Lambda queries the last 24 hours from DynamoDB and reports
+  `history_points`. If the query fails, `latest.json` is still written.
+- Unit tests for the Lambda (pytest + moto) that run in CI before deploy.
+- The post-deploy smoke test fails if the Lambda returns no history.
+- `CHANGELOG.md` and a release workflow that publishes GitHub Releases from tags.
+
+### Changed
+- The weather Lambda's IAM policy allows `dynamodb:Query` on its table
+  (`tf/weather/main.tf`).
+- The site's Pipeline section describes the current OIDC deploy role instead
+  of the old IAM user and stored access keys.
+
+## [1.0.0] - 2026-12-17
+
+First tagged version, covering everything built before versioning started.
+
+### Added
+- Portfolio site deployed on every push to `main`: GitHub Actions syncs
+  `site/` to a private S3 bucket behind CloudFront and invalidates the cache.
+- Terraform for the Route 53 zone, ACM certificate and CloudFront distribution
+  for brawleyantone.net.
+- Hourly weather pipeline: EventBridge Scheduler, Lambda, DynamoDB history and
+  `weather/latest.json`, all in Terraform, plus a live weather card on the site.
+
+### Changed
+- GitHub Actions authenticates to AWS with an OIDC role instead of stored
+  access keys.
+- WAF web ACL detached from the CloudFront distribution.
+- Experience section updated (Caterpillar role end date).
+
+[1.1.0]: https://github.com/Brawlster397/my-site/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/Brawlster397/my-site/releases/tag/v1.0.0

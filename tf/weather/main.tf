@@ -82,7 +82,7 @@ resource "aws_iam_role" "weather_lambda" {
   })
 }
 
-# Least privilege: write one table, one S3 prefix, and its own logs. Nothing else.
+# Least privilege: write and query one table, write one S3 prefix, and its own logs.
 resource "aws_iam_role_policy" "weather_lambda" {
   name = "${local.function_name}-policy"
   role = aws_iam_role.weather_lambda.id
@@ -91,7 +91,8 @@ resource "aws_iam_role_policy" "weather_lambda" {
     Statement = [
       {
         Effect   = "Allow"
-        Action   = ["dynamodb:PutItem"]
+        # Query reads the last 24 hours for the chart in latest.json.
+        Action   = ["dynamodb:PutItem", "dynamodb:Query"]
         Resource = aws_dynamodb_table.weather.arn
       },
       {

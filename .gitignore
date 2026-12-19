@@ -1,2 +1,5 @@
 __pycache__/
+.pytest_cache/
+# Local test fixtures; the real files are written by the Lambda.
+site/weather/
 *.pyc
