@@ -66,11 +66,14 @@ before the 24-hour chart code shipped.
 
 Every pull request into `main` gets three jobs:
 
-| Job | What it does | Can block a merge? |
+| Job | What it does | Fails the PR's checks? |
 | --- | --- | --- |
 | Tests and scanners | Runs all unit tests, then **gitleaks** on the PR's commits and **Checkov** on `tf/`. Checkov results are narrowed to Terraform resources the PR actually changed. | Yes, if a test fails or gitleaks finds a secret |
 | Claude review | Sends the diff and the scanner findings (secret values removed) to Claude, which writes a ranked review: summary, issues with `file:line` and fixes, what looks good. | No, advisory |
 | Post review comment | Posts that review as one comment on the PR, updated on each push. | No |
+
+A failed check only blocks merging once branch protection on `main` requires
+the **Tests and scanners** check (Settings → Branches).
 
 The repo is public, so the workflow assumes anyone can open a PR:
 
