@@ -2,4 +2,6 @@ __pycache__/
 .pytest_cache/
 # Local test fixtures; the real files are written by the Lambda.
 site/weather/
+# Terraform values that must stay out of this public repo (e.g. heartbeat_url).
+*.auto.tfvars
 *.pyc

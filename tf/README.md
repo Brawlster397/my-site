@@ -47,6 +47,13 @@ in AWS but have to be re-imported before Terraform can manage them again.
   deletion protection on.
 - `terraform.tfvars` is committed and the repo is public, so pass any secret
   values with `TF_VAR_*` environment variables or a gitignored `*.auto.tfvars`.
+- The healthchecks.io ping URL is one such secret. Keep it in
+  `tf/weather/heartbeat.auto.tfvars`, which Terraform loads automatically:
+  ```hcl
+  heartbeat_url = "https://hc-ping.com/<your-check-uuid>"
+  ```
+  Leaving it empty turns the heartbeat off. It reaches the Lambda as the
+  `HEARTBEAT_URL` environment variable.
 
 ### tf/github-oidc
 

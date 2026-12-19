@@ -30,3 +30,16 @@ variable "schedule_expression" {
   type        = string
   default     = "rate(1 hour)"
 }
+
+variable "heartbeat_url" {
+  description = <<-EOT
+    healthchecks.io ping URL for the hourly run. Leave empty to turn the
+    heartbeat off. It's a secret (anyone with it can mark runs as healthy),
+    and this repo is public, so never put it in terraform.tfvars. Set it in a
+    gitignored heartbeat.auto.tfvars file or the TF_VAR_heartbeat_url
+    environment variable.
+  EOT
+  type      = string
+  default   = ""
+  sensitive = true
+}

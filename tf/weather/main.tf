@@ -129,6 +129,7 @@ resource "aws_lambda_function" "weather_ingest" {
       LOCATION_NAME = var.location_name
       LATITUDE      = var.latitude
       LONGITUDE     = var.longitude
+      HEARTBEAT_URL = var.heartbeat_url
     }
   }
 

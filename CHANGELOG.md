@@ -7,6 +7,19 @@ MINOR for new features, PATCH for fixes.
 Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
 notes from this file (see `.github/workflows/release.yml`).
 
+## [1.2.0] - 2026-12-19
+
+### Added
+- Heartbeat monitoring: the weather Lambda pings a healthchecks.io URL after
+  each successful run and `<url>/fail` when a run throws, so a missed or
+  failing hour sends an alert from outside AWS. A failed ping never fails the run.
+- The `heartbeat_url` Terraform variable (sensitive, empty by default), kept in
+  a gitignored `*.auto.tfvars` file and passed to the Lambda as `HEARTBEAT_URL`.
+- UptimeRobot keyword monitors on the home page and `weather/latest.json`.
+- Tests for the heartbeat: success ping, failure ping, a ping that errors, and
+  no URL set.
+- A Monitoring section in `README.md`.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added
@@ -51,5 +64,6 @@ First tagged version, covering everything built before versioning started.
 - WAF web ACL detached from the CloudFront distribution.
 - Experience section updated (Caterpillar role end date).
 
+[1.2.0]: https://github.com/Brawlster397/my-site/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Brawlster397/my-site/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Brawlster397/my-site/releases/tag/v1.0.0
