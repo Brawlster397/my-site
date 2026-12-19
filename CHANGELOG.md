@@ -18,12 +18,20 @@ notes from this file (see `.github/workflows/release.yml`).
 - Unit tests for the Lambda (pytest + moto) that run in CI before deploy.
 - The post-deploy smoke test fails if the Lambda returns no history.
 - `CHANGELOG.md` and a release workflow that publishes GitHub Releases from tags.
+- A root `README.md` covering the architecture, how changes ship, releases,
+  local development (`aws login`, tests, previewing the site) and security notes.
 
 ### Changed
 - The weather Lambda's IAM policy allows `dynamodb:Query` on its table
   (`tf/weather/main.tf`).
 - The site's Pipeline section describes the current OIDC deploy role instead
-  of the old IAM user and stored access keys.
+  of the old IAM user and stored access keys, and its roadmap shows what's done.
+- `tf/README.md` rewritten to cover all three Terraform folders and to use
+  `aws login` instead of access keys.
+
+### Removed
+- The old `github-deploy` IAM user's access key, the unused AWS secrets in
+  GitHub, and the leftover WAF web ACL (done in AWS and GitHub, not in code).
 
 ## [1.0.0] - 2026-12-17
 
