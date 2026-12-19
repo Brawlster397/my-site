@@ -1,0 +1,161 @@
+# brawleyantone.net
+
+Source for [brawleyantone.net](https://brawleyantone.net), my portfolio site,
+and the AWS infrastructure behind it. The site is plain HTML; the interesting
+parts are the pipeline that ships it and the small serverless data pipeline
+that feeds its live weather card.
+
+## Architecture
+
+```
+git push (main)
+  ├─ Deploy site ─────────── GitHub Actions ─OIDC─▶ S3 (private) ─▶ CloudFront ─▶ visitors
+  └─ Deploy weather Lambda ─ GitHub Actions ─OIDC─▶ Lambda (tests + smoke test)
+
+every hour
+  EventBridge Scheduler ─▶ Lambda ─▶ Open-Meteo API
+                             ├─▶ DynamoDB  (one row per reading: history)
+                             └─▶ S3 weather/latest.json  (current reading + last 24h)
+                                    └─▶ CloudFront ─▶ weather card and 24-hour chart
+```
+
+- **Region:** everything lives in `us-east-2`, except the ACM certificate,
+  which CloudFront requires in `us-east-1`.
+- **No stored AWS keys:** both workflows assume `github-deploy-role` through
+  GitHub's OIDC provider, and only from this repo's `production` environment.
+- **Page views never touch the database.** The Lambda writes a small JSON file
+  that CloudFront caches for 5 minutes.
+- **Cost:** inside the AWS free tier apart from Route 53 (about $0.50/month).
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `site/` | The website. `index.html` is the whole page, styles and scripts included. |
+| `lambda/weather_ingest/` | The hourly ingest Lambda (`handler.py`) and its tests. |
+| `tf/` | Terraform for the Route 53 zone, ACM certificate and CloudFront distribution. |
+| `tf/github-oidc/` | Terraform for the OIDC provider and the deploy role both workflows use. |
+| `tf/weather/` | Terraform for the DynamoDB table, Lambda, IAM role and hourly schedule. |
+| `.github/workflows/` | `deploy.yml` (site), `deploy-weather-lambda.yml` (Lambda), `release.yml` (releases). |
+| `CHANGELOG.md` | What changed in each version. |
+
+See [`tf/README.md`](tf/README.md) for the Terraform details.
+
+## How changes ship
+
+All changes go through a pull request into `main`:
+
+1. Create a branch, for example `feature/...`, `fix/...` or `docs/...`.
+2. Open a PR and merge it.
+3. On merge, the workflows run on their own:
+   - **Deploy site** runs on every push to `main`. It syncs `site/` to S3 and
+     invalidates the CloudFront cache, so changes are live in about a minute.
+     It skips `weather/*`, because the Lambda owns those files.
+   - **Deploy weather Lambda** runs when `lambda/weather_ingest/**` changes.
+     It compiles the code, runs the unit tests, deploys, then invokes the
+     function once and fails unless the result has `history_points` above 0.
+
+Infrastructure changes (anything under `tf/`) are applied by hand with
+`terraform plan` and `terraform apply` **before** merging code that depends on
+them. For example, the Lambda's `dynamodb:Query` permission had to exist
+before the 24-hour chart code shipped.
+
+## Releases and versioning
+
+Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking
+changes, MINOR for new features, PATCH for fixes. Every version has a section
+in [`CHANGELOG.md`](CHANGELOG.md).
+
+To cut a release after the PR is merged:
+
+```powershell
+git checkout main
+git pull
+# make sure CHANGELOG.md has a "## [x.y.z] - YYYY-MM-DD" section for this version
+git tag -a vX.Y.Z -m "Short summary"
+git push origin vX.Y.Z
+```
+
+Pushing the tag runs **Release**, which publishes a GitHub Release using that
+version's notes from the changelog. It fails if the changelog has no section
+for the tag. Releasing doesn't deploy anything; merging to `main` already did.
+
+## Local development
+
+### AWS credentials
+
+No long-lived keys are kept on the laptop. Sign in with your console session:
+
+```powershell
+aws login                      # opens the browser, issues short-lived credentials
+aws sts get-caller-identity    # should show account 300645427543
+```
+
+This needs AWS CLI 2.32.0 or later. Run `aws logout` when you're done, or let
+the credentials expire. If a tool can't read these credentials, add a profile
+to `~/.aws/config` that uses the CLI as a credential process:
+
+```ini
+[profile tf]
+region = us-east-2
+credential_process = aws configure export-credentials --profile default --format process
+```
+
+Then set `$env:AWS_PROFILE = "tf"` before running that tool.
+
+### Lambda tests
+
+The tests run against moto's fake DynamoDB and S3, with the Open-Meteo call
+stubbed, so they need no AWS access or network:
+
+```powershell
+pip install pytest boto3 "moto[dynamodb,s3]"
+python -m pytest -q lambda/weather_ingest/tests
+```
+
+### Previewing the site
+
+The weather card reads `/weather/latest.json`, which only exists in the S3
+bucket. To preview locally, put a sample file at `site/weather/latest.json`
+(gitignored), then serve the folder:
+
+```powershell
+python -m http.server 8000 -d site
+```
+
+and open <http://localhost:8000>. A sample file looks like this, with
+`history` holding up to 25 hourly points, oldest first:
+
+```json
+{
+  "location": "tucson",
+  "updated_utc": "2026-12-19T20:00Z",
+  "current": { "temperature_2m": 71, "apparent_temperature": 67, "relative_humidity_2m": 14,
+               "wind_speed_10m": 3, "wind_direction_10m": 0, "weather_code": 0, "is_day": 1 },
+  "history": [ { "ts": "2026-12-18T20:00Z", "t": 69.8 }, { "ts": "2026-12-18T21:00Z", "t": 68.4 },
+               { "ts": "2026-12-19T20:00Z", "t": 71.0 } ]
+}
+```
+
+The chart hides itself with fewer than 3 points, and breaks the line across
+gaps longer than 2 hours.
+
+### Windows line endings
+
+The repo stores files with LF endings and Windows checks them out as CRLF. If
+`git status` shows many modified files with no real changes, that's the line
+endings, not edits.
+
+## Security notes
+
+- The repo is public. Never commit secrets. In particular, `tf/weather/terraform.tfvars`
+  is committed, so secret values go in `TF_VAR_*` environment variables or a
+  gitignored `*.auto.tfvars` file.
+- Terraform state (`*.tfstate`) is gitignored and lives only on the laptop.
+  Back it up; losing it means re-importing resources.
+- The deploy role can only write to the site bucket, invalidate this one
+  distribution and update the weather Lambda.
+
+## Credits
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
