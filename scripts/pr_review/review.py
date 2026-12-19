@@ -36,6 +36,10 @@ MARKER = "<!-- ai-pr-review -->"
 API_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_DIFF_CHARS = 60_000
+# Thinking is on by default for current Claude models, and thinking tokens
+# count toward max_tokens. Leave room for both, or the reply can be all
+# thinking and no review text.
+MAX_OUTPUT_TOKENS = 8_000
 MAX_COMMENT_CHARS = 60_000  # GitHub's comment limit is 65,536
 CHECKOV_ROOT = "tf"         # the directory checkov -d scans
 
@@ -206,10 +210,19 @@ def build_prompt(findings: dict, diff: str, max_chars: int = MAX_DIFF_CHARS) -> 
     )
 
 
-def call_claude(prompt: str, api_key: str, model: str = DEFAULT_MODEL, timeout: int = 90) -> str:
+class EmptyReviewError(RuntimeError):
+    """The API answered but returned no review text. Its message is safe to post."""
+
+
+def _label(value, limit: int = 30) -> str:
+    """Reduce an API-supplied value to a short, harmless label for a public comment."""
+    return re.sub(r"[^a-z_]", "", str(value).lower())[:limit] or "unknown"
+
+
+def call_claude(prompt: str, api_key: str, model: str = DEFAULT_MODEL, timeout: int = 180) -> str:
     payload = {
         "model": model,
-        "max_tokens": 1500,
+        "max_tokens": MAX_OUTPUT_TOKENS,
         "system": SYSTEM_PROMPT,
         "messages": [{"role": "user", "content": prompt}],
     }
@@ -225,9 +238,14 @@ def call_claude(prompt: str, api_key: str, model: str = DEFAULT_MODEL, timeout: 
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read())
-    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+    blocks = [b for b in data.get("content") or [] if isinstance(b, dict)]
+    text = "".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
+    stop = _label(data.get("stop_reason"))
     if not text.strip():
-        raise RuntimeError("empty response from the API")
+        kinds = ",".join(sorted({_label(b.get("type")) for b in blocks})) or "none"
+        raise EmptyReviewError(f"no review text (stop_reason={stop}, blocks={kinds})")
+    if stop == "max_tokens":
+        text += "\n\n_(This review was cut off at the output limit.)_"
     return text
 
 
@@ -292,9 +310,15 @@ def cmd_ai(a) -> int:
     else:
         try:
             ai_text = call_claude(build_prompt(findings, diff), key, model)
-        except (urllib.error.URLError, OSError, ValueError, RuntimeError) as exc:
-            # Never print the request: it carries the API key header.
-            reason = exc.code if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
+        except Exception as exc:  # noqa: BLE001 - any failure degrades to a scanner-only comment
+            # Only post details we control: never the request (it carries the API
+            # key header) or arbitrary exception text.
+            if isinstance(exc, urllib.error.HTTPError):
+                reason = exc.code
+            elif isinstance(exc, EmptyReviewError):
+                reason = str(exc)
+            else:
+                reason = type(exc).__name__
             note = f"AI review unavailable this run ({reason}). Scanner results are above."
             print(f"::warning::{note}")
     Path(a.out).write_text(render_comment(findings, ai_text, note, run_url), encoding="utf-8")
