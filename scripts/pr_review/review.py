@@ -36,6 +36,10 @@ MARKER = "<!-- ai-pr-review -->"
 API_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_DIFF_CHARS = 60_000
+# Thinking is on by default for current Claude models, and thinking tokens
+# count toward max_tokens. Leave room for both, or the reply can be all
+# thinking and no review text.
+MAX_OUTPUT_TOKENS = 8_000
 MAX_COMMENT_CHARS = 60_000  # GitHub's comment limit is 65,536
 CHECKOV_ROOT = "tf"         # the directory checkov -d scans
 
@@ -209,7 +213,7 @@ def build_prompt(findings: dict, diff: str, max_chars: int = MAX_DIFF_CHARS) -> 
 def call_claude(prompt: str, api_key: str, model: str = DEFAULT_MODEL, timeout: int = 90) -> str:
     payload = {
         "model": model,
-        "max_tokens": 1500,
+        "max_tokens": MAX_OUTPUT_TOKENS,
         "system": SYSTEM_PROMPT,
         "messages": [{"role": "user", "content": prompt}],
     }
@@ -225,9 +229,11 @@ def call_claude(prompt: str, api_key: str, model: str = DEFAULT_MODEL, timeout: 
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read())
-    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+    blocks = data.get("content", [])
+    text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
     if not text.strip():
-        raise RuntimeError("empty response from the API")
+        kinds = ",".join(sorted({b.get("type", "?") for b in blocks})) or "none"
+        raise RuntimeError(f"no review text (stop_reason={data.get('stop_reason')}, blocks={kinds})")
     return text
 
 
@@ -294,7 +300,12 @@ def cmd_ai(a) -> int:
             ai_text = call_claude(build_prompt(findings, diff), key, model)
         except (urllib.error.URLError, OSError, ValueError, RuntimeError) as exc:
             # Never print the request: it carries the API key header.
-            reason = exc.code if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
+            if isinstance(exc, urllib.error.HTTPError):
+                reason = exc.code
+            elif isinstance(exc, RuntimeError):
+                reason = str(exc)  # our own message: no request data, safe to show
+            else:
+                reason = type(exc).__name__
             note = f"AI review unavailable this run ({reason}). Scanner results are above."
             print(f"::warning::{note}")
     Path(a.out).write_text(render_comment(findings, ai_text, note, run_url), encoding="utf-8")

@@ -7,6 +7,16 @@ MINOR for new features, PATCH for fixes.
 Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
 notes from this file (see `.github/workflows/release.yml`).
 
+## [1.3.1] - 2026-12-19
+
+### Fixed
+- The Claude review came back empty on its first run (PR #7). Current Claude
+  models think by default, and thinking tokens count toward `max_tokens`, so
+  the old 1,500-token cap was spent before any review text was written. The
+  cap is now 8,000 tokens.
+- When the API returns no review text, the comment now says why
+  (`stop_reason` and block types) instead of a bare `RuntimeError`.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
@@ -91,6 +101,7 @@ First tagged version, covering everything built before versioning started.
 - WAF web ACL detached from the CloudFront distribution.
 - Experience section updated (Caterpillar role end date).
 
+[1.3.1]: https://github.com/Brawlster397/my-site/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Brawlster397/my-site/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Brawlster397/my-site/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Brawlster397/my-site/compare/v1.1.0...v1.2.0

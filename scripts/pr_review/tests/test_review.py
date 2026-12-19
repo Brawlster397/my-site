@@ -194,3 +194,22 @@ def test_ai_success_includes_review(tmp_path, monkeypatch):
         return FakeResp(json.dumps({"content": [{"type": "text", "text": "### Summary\nLGTM @someone"}]}).encode())
     rc, text = run_ai(tmp_path, monkeypatch, "sk-test", ok)
     assert rc == 0 and "#### Claude's review" in text and "@\u200bsomeone" in text
+
+
+def test_thinking_only_reply_explains_itself(tmp_path, monkeypatch):
+    # What happened on PR #7: max_tokens ran out during thinking.
+    def thinking_only(req, timeout=None):
+        assert json.loads(req.data)["max_tokens"] == review.MAX_OUTPUT_TOKENS
+        return FakeResp(json.dumps({"stop_reason": "max_tokens",
+                                    "content": [{"type": "thinking", "thinking": ""}]}).encode())
+    rc, text = run_ai(tmp_path, monkeypatch, "sk-test", thinking_only)
+    assert rc == 0
+    assert "stop_reason=max_tokens" in text and "blocks=thinking" in text
+
+
+def test_text_after_thinking_block_is_used(monkeypatch):
+    def ok(req, timeout=None):
+        return FakeResp(json.dumps({"stop_reason": "end_turn", "content": [
+            {"type": "thinking", "thinking": ""}, {"type": "text", "text": "### Summary\nok"}]}).encode())
+    monkeypatch.setattr(review.urllib.request, "urlopen", ok)
+    assert review.call_claude("hi", "sk-test") == "### Summary\nok"
