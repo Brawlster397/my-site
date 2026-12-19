@@ -153,6 +153,18 @@
     .wx-stats dd { font-family: var(--mono); font-size: 15px; color: var(--accent); }
     .wx-stale .wx-temp, .wx-stale .wx-stats dd { color: var(--muted); }
     .wx-credit { margin-top: 14px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+    .wx-chart { flex-basis: 100%; border-top: 1px solid var(--border); padding-top: 12px; }
+    .wx-chart[hidden] { display: none; }
+    .wx-chart-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .wx-chart-head b { color: var(--text); font-weight: 600; }
+    .wx-chart svg { display: block; width: 100%; height: 110px; overflow: visible; }
+    .wx-chart .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
+    .wx-chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .wx-chart .area { fill: url(#wx-fade); stroke: none; }
+    .wx-chart .now { fill: var(--accent); stroke: var(--bg-2); stroke-width: 2; }
+    .wx-chart .ext { fill: var(--accent-2); }
+    .wx-chart .lbl { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+    .wx-stale .wx-chart .line { stroke: var(--muted); }
 
     @media (max-width: 760px) {
       .wx-stats { grid-template-columns: repeat(2, auto); }
@@ -330,12 +342,12 @@
           <p>
             Every push to <code>main</code> deploys this site automatically. GitHub Actions syncs the files
             to a private S3 bucket that only CloudFront can read (Origin Access Control), then clears the
-            CloudFront cache so changes are live within about a minute. The deploy identity is a dedicated
-            IAM user limited to this one bucket and distribution.
+            CloudFront cache so changes are live within about a minute. The job signs in with short-lived
+            OIDC credentials for an IAM role limited to this one bucket and distribution, so no access keys are stored anywhere.
           </p>
           <div class="tags">
             <span class="tag">GitHub Actions</span><span class="tag">AWS S3</span><span class="tag">CloudFront</span>
-            <span class="tag">IAM least privilege</span><span class="tag">YAML</span>
+            <span class="tag">IAM least privilege</span><span class="tag">OIDC</span><span class="tag">YAML</span>
           </div>
           <a href="#pipeline" style="margin-top:16px;font-family:var(--mono);font-size:14px;">read how it works →</a>
         </div>
@@ -357,6 +369,13 @@
               <div><dt>wind</dt><dd id="wx-wind">--</dd></div>
               <div><dt>updated</dt><dd id="wx-updated">--</dd></div>
             </dl>
+            <figure class="wx-chart" id="wx-chart" hidden>
+              <figcaption class="wx-chart-head">
+                <span>last 24 hours</span>
+                <span id="wx-range"></span>
+              </figcaption>
+              <svg id="wx-svg" role="img" aria-label=""></svg>
+            </figure>
           </div>
           <div class="pipeline">
             <span class="node">EventBridge Scheduler</span><span class="arrow">→</span>
@@ -453,7 +472,7 @@
       <ol class="steps">
         <li><b>Trigger.</b> A push to <code>main</code> (or a manual "Run workflow" click) starts the <code>Deploy site</code> workflow. A concurrency group makes sure two deploys never run on top of each other.</li>
         <li><b>Check out.</b> The runner pulls the exact commit that was pushed, so what's deployed always matches what's in Git.</li>
-        <li><b>Authenticate.</b> The workflow signs in to AWS with credentials stored as encrypted GitHub secrets. They're never in the repo, and they're masked in logs.</li>
+        <li><b>Authenticate.</b> The job requests a short-lived OIDC token from GitHub and trades it for temporary AWS credentials by assuming an IAM role. No access keys are stored, and the role's trust policy only accepts this repo's <code>production</code> environment.</li>
         <li><b>Sync to S3.</b> <code>aws s3 sync --delete</code> uploads only changed files and removes anything no longer in the repo, so the bucket mirrors the <code>site/</code> folder exactly.</li>
         <li><b>Invalidate the cache.</b> A CloudFront invalidation tells every edge location to drop its cached copy, so visitors get the new version within about a minute.</li>
       </ol>
@@ -466,11 +485,11 @@
         </div>
         <div class="decision">
           <h4>Least-privilege deploy identity</h4>
-          <p>The pipeline's IAM identity can list, write, and delete objects in this one bucket and create invalidations on this one distribution, and nothing else. A leaked key couldn't touch anything beyond the site.</p>
+          <p>The deploy role can list, write, and delete objects in this one bucket, create invalidations on this one distribution, and update the weather Lambda, and nothing else. Its credentials expire within an hour, so there's no long-lived key to leak.</p>
         </div>
         <div class="decision">
-          <h4>Secrets vs. variables</h4>
-          <p>Access keys live in GitHub <em>secrets</em>. The bucket name, distribution ID, and region are plain repository <em>variables</em>, since they aren't sensitive. The workflow file has nothing environment-specific hard-coded.</p>
+          <h4>No secrets, just variables</h4>
+          <p>There are no AWS access keys in GitHub at all. The role ARN, bucket name, distribution ID, and region are plain repository <em>variables</em>, since none are sensitive on their own. The workflow file has nothing environment-specific hard-coded.</p>
         </div>
         <div class="decision">
           <h4>No build step (yet)</h4>
@@ -488,21 +507,21 @@
   <span class="k">deploy</span>:
     <span class="k">runs-on</span>: ubuntu-latest
     <span class="k">environment</span>: production
+    <span class="k">permissions</span>: { <span class="k">contents</span>: read, <span class="k">id-token</span>: write }
     <span class="k">steps</span>:
       - <span class="k">uses</span>: actions/checkout@v4
       - <span class="k">uses</span>: aws-actions/configure-aws-credentials@v4
         <span class="k">with</span>:
-          <span class="k">aws-access-key-id</span>: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          <span class="k">aws-secret-access-key</span>: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          <span class="k">role-to-assume</span>: ${{ vars.AWS_ROLE_ARN }}
           <span class="k">aws-region</span>: ${{ vars.AWS_REGION }}
-      - <span class="k">run</span>: aws s3 sync site/ s3://${{ vars.S3_BUCKET }} --delete
+      - <span class="k">run</span>: aws s3 sync site/ s3://${{ vars.S3_BUCKET }} --delete --exclude "weather/*"
       - <span class="k">run</span>: aws cloudfront create-invalidation --distribution-id ${{ vars.CLOUDFRONT_DIST_ID }} --paths "/*"</pre>
 
       <h3 class="sub">What I learned building it</h3>
       <ul class="learned">
         <li><b>Read the log inputs, not just the error.</b> The first deploy failed with "could not load credentials". The step log listed the region but no key inputs, which showed the secrets weren't reaching the job. Fixing where they were stored solved it.</li>
         <li><b>Paths are exact.</b> GitHub only runs workflows from <code>.github/workflows/</code>. One extra letter in the folder name and nothing runs, with no error.</li>
-        <li><b>Work within the account you have.</b> OIDC (short-lived, keyless credentials) is the preferred way to authenticate, but this AWS account's feature set didn't allow adding an identity provider, so I used a tightly scoped IAM user instead and planned the move to OIDC.</li>
+        <li><b>Ship with what you have, then tighten.</b> OIDC (short-lived, keyless credentials) is the preferred way to authenticate, but my first AWS account couldn't add an identity provider, so the pipeline launched with a tightly scoped IAM user. Once that was possible, I switched to OIDC, so the pipeline no longer depends on stored access keys.</li>
       </ul>
 
       <h3 class="sub">Roadmap</h3>
@@ -570,6 +589,78 @@
       const $ = (id) => document.getElementById(id);
       const num = (n) => (typeof n === "number" ? Math.round(n) : "--");
 
+      // 24-hour chart. Points sit at their real time; gaps over 2 hours break
+      // the line, so a missed run shows as a gap instead of a false slope.
+      // Wrapped in its own try so a chart bug can never blank the card.
+      const clock = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric" });
+      function renderHistory(history) {
+        const fig = $("wx-chart");
+        try {
+          const pts = (Array.isArray(history) ? history : [])
+            .map((p) => ({ x: Date.parse(p.ts), t: p.t }))
+            .filter((p) => !isNaN(p.x) && typeof p.t === "number")
+            .sort((a, b) => a.x - b.x);
+          if (pts.length < 3) { fig.hidden = true; return; }
+
+          // Draw at the real pixel width so labels never get stretched.
+          fig.hidden = false;
+          const W = Math.max(240, Math.round($("wx-svg").getBoundingClientRect().width) || 600);
+          const H = 110, PAD_T = 18, PAD_B = 20;
+          const x1 = pts[pts.length - 1].x, x0 = Math.min(pts[0].x, x1 - 24 * 3600e3);
+          const lo = pts.reduce((a, b) => (b.t < a.t ? b : a));
+          const hi = pts.reduce((a, b) => (b.t > a.t ? b : a));
+          const span = Math.max(hi.t - lo.t, 4);           // keep flat days from looking jagged
+          const mid = (hi.t + lo.t) / 2;
+          const X = (ms) => ((ms - x0) / (x1 - x0)) * W;
+          const Y = (t) => PAD_T + (1 - ((t - (mid - span / 2)) / span)) * (H - PAD_T - PAD_B);
+          const r = (n) => n.toFixed(1);
+
+          // Split into runs wherever two readings are more than 2 hours apart.
+          const runs = [[pts[0]]];
+          for (let i = 1; i < pts.length; i++) {
+            if (pts[i].x - pts[i - 1].x > 2 * 3600e3) runs.push([]);
+            runs[runs.length - 1].push(pts[i]);
+          }
+          const line = runs.map((run) => run.map((p, i) => (i ? "L" : "M") + r(X(p.x)) + " " + r(Y(p.t))).join(" ")).join(" ");
+          const area = runs.filter((run) => run.length > 1).map((run) =>
+            "M" + r(X(run[0].x)) + " " + (H - PAD_B) + " " +
+            run.map((p) => "L" + r(X(p.x)) + " " + r(Y(p.t))).join(" ") +
+            " L" + r(X(run[run.length - 1].x)) + " " + (H - PAD_B) + " Z").join(" ");
+
+          const last = pts[pts.length - 1];
+          const label = (p, above) => {
+            const x = Math.min(Math.max(X(p.x), 22), W - 22);
+            const y = above ? Y(p.t) - 7 : Y(p.t) + 15;
+            return `<circle class="ext" cx="${r(X(p.x))}" cy="${r(Y(p.t))}" r="3"/>` +
+              `<text class="lbl" x="${r(x)}" y="${r(Math.min(Math.max(y, 11), H - PAD_B - 3))}" text-anchor="middle">${Math.round(p.t)}°</text>`;
+          };
+          $("wx-svg").setAttribute("viewBox", `0 0 ${W} ${H}`);
+          $("wx-svg").innerHTML =
+            `<defs><linearGradient id="wx-fade" x1="0" y1="0" x2="0" y2="1">` +
+            `<stop offset="0" stop-color="var(--accent)" stop-opacity="0.22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>` +
+            `<line class="grid" x1="0" x2="${W}" y1="${r(Y(hi.t))}" y2="${r(Y(hi.t))}"/>` +
+            `<line class="grid" x1="0" x2="${W}" y1="${r(Y(lo.t))}" y2="${r(Y(lo.t))}"/>` +
+            `<path class="area" d="${area}"/><path class="line" d="${line}"/>` +
+            (hi !== last ? label(hi, true) : "") + (lo !== last ? label(lo, false) : "") +
+            `<circle class="now" cx="${r(X(last.x))}" cy="${r(Y(last.t))}" r="4.5"/>` +
+            `<text class="lbl" x="0" y="${H - 4}">${clock(x0)}</text>` +
+            `<text class="lbl" x="${W}" y="${H - 4}" text-anchor="end">now</text>`;
+
+          const summary = `low ${Math.round(lo.t)}°F at ${clock(lo.x)}, high ${Math.round(hi.t)}°F at ${clock(hi.x)}`;
+          $("wx-range").innerHTML = `low <b>${Math.round(lo.t)}°</b> ${clock(lo.x)} · high <b>${Math.round(hi.t)}°</b> ${clock(hi.x)}`;
+          $("wx-svg").setAttribute("aria-label", "24-hour temperature range: " + summary);
+          fig.hidden = false;
+        } catch (e) {
+          fig.hidden = true;
+        }
+      }
+
+      let lastHistory = null, resizeTimer;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => lastHistory && renderHistory(lastHistory), 150);
+      });
+
       fetch("/weather/latest.json", { cache: "no-store" })
         .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then((d) => {
@@ -590,6 +681,8 @@
               $("wx-cond").textContent += " · last reading is over 3 hours old";
             }
           }
+          lastHistory = d.history;
+          renderHistory(d.history);
         })
         .catch(() => {
           $("wx-icon").textContent = "📡";
