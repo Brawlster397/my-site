@@ -87,6 +87,16 @@ set in the Anthropic console). The model defaults to `claude-sonnet-5-5`; set
 the repository variable `AI_REVIEW_MODEL` to change it. Without the key, the
 comment still posts with the scanner results.
 
+If the comment says the AI review was unavailable, the reason in brackets
+tells you why:
+
+| Reason | Meaning | Fix |
+| --- | --- | --- |
+| `401` / `403` | The API key is wrong, revoked or out of credit | Replace the `ANTHROPIC_API_KEY` secret, check the spend limit |
+| `429` / `529` | Rate limited or the API is overloaded | Push again later; it's transient |
+| `no review text (stop_reason=max_tokens, ...)` | Claude's thinking used up the output budget | Raise `MAX_OUTPUT_TOKENS` in `review.py` |
+| `TimeoutError` | The API took longer than 180 seconds | Push again; raise the timeout in `call_claude` if it repeats |
+
 To allowlist a gitleaks false positive, add a narrow, commented entry to
 `.gitleaks.toml`. Never allowlist a real secret: remove it, rotate it, and
 rewrite the commits that added it.
@@ -117,14 +127,27 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking
 changes, MINOR for new features, PATCH for fixes. Every version has a section
 in [`CHANGELOG.md`](CHANGELOG.md).
 
-To cut a release after the PR is merged:
+To cut a release:
+
+1. **Merge the PR on GitHub** (the green button, or `gh pr merge <number> --merge`).
+   Pushing a branch or running `git pull` does not merge anything.
+2. Update `main` and check that the merge arrived:
+   ```powershell
+   git checkout main
+   git pull      # must list the PR's files; "Already up to date" means not merged yet
+   ```
+3. Make sure `CHANGELOG.md` has a `## [x.y.z] - YYYY-MM-DD` section for this version.
+4. Tag and push:
+   ```powershell
+   git tag -a vX.Y.Z -m "Short summary"
+   git push origin vX.Y.Z
+   ```
+
+If a tag went out before the merge, delete it and tag again after merging:
 
 ```powershell
-git checkout main
-git pull
-# make sure CHANGELOG.md has a "## [x.y.z] - YYYY-MM-DD" section for this version
-git tag -a vX.Y.Z -m "Short summary"
-git push origin vX.Y.Z
+git tag -d vX.Y.Z
+git push origin --delete vX.Y.Z
 ```
 
 Pushing the tag runs **Release**, which publishes a GitHub Release using that
@@ -154,14 +177,16 @@ credential_process = aws configure export-credentials --profile default --format
 
 Then set `$env:AWS_PROFILE = "tf"` before running that tool.
 
-### Lambda tests
+### Tests
 
-The tests run against moto's fake DynamoDB and S3, with the Open-Meteo call
-stubbed, so they need no AWS access or network:
+The Lambda tests run against moto's fake DynamoDB and S3, with the Open-Meteo
+call stubbed, and the PR review tests stub the Claude API, so none of them
+need AWS access, an API key or the network. This is the same command the
+**PR review** workflow runs:
 
 ```powershell
 pip install pytest boto3 "moto[dynamodb,s3]"
-python -m pytest -q lambda/weather_ingest/tests
+python -m pytest -q lambda/weather_ingest/tests scripts/pr_review/tests
 ```
 
 ### Previewing the site

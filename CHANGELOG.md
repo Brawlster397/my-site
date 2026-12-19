@@ -7,6 +7,14 @@ MINOR for new features, PATCH for fixes.
 Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
 notes from this file (see `.github/workflows/release.yml`).
 
+## [Unreleased]
+
+### Changed
+- README: release steps now start with merging the PR and checking that
+  `git pull` shows it, plus how to fix a tag pushed too early.
+- README: the test command covers the PR review tests too, and the PR review
+  section has a troubleshooting table for "AI review unavailable" reasons.
+
 ## [1.3.1] - 2026-12-19
 
 ### Fixed
