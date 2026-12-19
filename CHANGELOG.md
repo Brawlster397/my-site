@@ -7,6 +7,26 @@ MINOR for new features, PATCH for fixes.
 Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
 notes from this file (see `.github/workflows/release.yml`).
 
+## [1.3.0] - 2026-12-19
+
+### Added
+- **PR review** workflow (`.github/workflows/pr-review.yml`) on every pull
+  request into `main`:
+  - Runs all unit tests, gitleaks on the PR's commits, and Checkov on `tf/`
+    (pinned versions, gitleaks download checksum-verified).
+  - Claude reviews the diff together with the scanner findings and posts one
+    advisory comment, updated on each push.
+  - Fails only on test failures or a committed secret.
+- `scripts/pr_review/review.py` with 16 tests: strips secret values from
+  gitleaks output, narrows Checkov findings to resources the PR changed,
+  neutralises `@mentions` in AI output, and still comments if the API call fails.
+- `.gitleaks.toml`: default rules plus an allowlist for the CloudFront origin
+  access control ID in `tf/generated.tf`, a false positive in the history.
+- README: a PR review section covering the jobs, the security model and setup.
+
+### Changed
+- The site's roadmap lists AI-assisted PR review as done.
+
 ## [1.2.1] - 2026-12-19
 
 ### Added
@@ -71,6 +91,7 @@ First tagged version, covering everything built before versioning started.
 - WAF web ACL detached from the CloudFront distribution.
 - Experience section updated (Caterpillar role end date).
 
+[1.3.0]: https://github.com/Brawlster397/my-site/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Brawlster397/my-site/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Brawlster397/my-site/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Brawlster397/my-site/compare/v1.0.0...v1.1.0
