@@ -1,0 +1,7 @@
+# For scripts/data/export_weather.py and notebooks/explore.ipynb
+boto3
+pandas
+pyarrow
+duckdb
+matplotlib
+jupyterlab
