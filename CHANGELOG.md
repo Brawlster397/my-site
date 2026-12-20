@@ -7,7 +7,19 @@ MINOR for new features, PATCH for fixes.
 Pushing a tag like `v1.1.0` publishes a GitHub Release with that version's
 notes from this file (see `.github/workflows/release.yml`).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-19
+
+### Added
+- `scripts/data/export_weather.py`: exports every stored reading from the
+  `weather-history` table (read-only Query, gentle on 1 RCU) and past years from
+  Open-Meteo's archive API into a gitignored `data/` folder, as CSV and Parquet
+  with matching columns and Phoenix local time.
+- `notebooks/explore.ipynb`: data quality (coverage and gaps), the average day
+  by hour, daily highs and lows against 2021–2025 normals, and this month
+  against past years. Runs on generated data with `WEATHER_SAMPLE=1`.
+- 9 tests for the export, including a moto-backed Query with pagination; the
+  PR review workflow runs them.
+- README: a Data exploration section.
 
 ### Changed
 - README: release steps now start with merging the PR and checking that
@@ -118,6 +130,7 @@ First tagged version, covering everything built before versioning started.
 - WAF web ACL detached from the CloudFront distribution.
 - Experience section updated (Caterpillar role end date).
 
+[1.4.0]: https://github.com/Brawlster397/my-site/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/Brawlster397/my-site/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Brawlster397/my-site/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Brawlster397/my-site/compare/v1.2.0...v1.2.1

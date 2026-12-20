@@ -38,6 +38,8 @@ every hour
 | `tf/weather/` | Terraform for the DynamoDB table, Lambda, IAM role and hourly schedule. |
 | `.github/workflows/` | `deploy.yml` (site), `deploy-weather-lambda.yml` (Lambda), `pr-review.yml` (PR checks and AI review), `release.yml` (releases). |
 | `scripts/pr_review/` | The PR review script (`review.py`) and its tests. |
+| `scripts/data/` | `export_weather.py`: pulls DynamoDB readings and Open-Meteo archive data into `data/`. |
+| `notebooks/` | `explore.ipynb` for analysing the exports, plus its `requirements.txt`. |
 | `.gitleaks.toml` | gitleaks config: the default rules plus a short, commented allowlist. |
 | `CHANGELOG.md` | What changed in each version. |
 
@@ -218,6 +220,28 @@ and open <http://localhost:8000>. A sample file looks like this, with
 
 The chart hides itself with fewer than 3 points, and breaks the line across
 gaps longer than 2 hours.
+
+### Data exploration
+
+Pull the data into a local, gitignored `data/` folder, then explore it in a
+notebook. The export only reads from DynamoDB; it can't change anything.
+
+```powershell
+pip install -r notebooks/requirements.txt
+aws login
+python scripts/data/export_weather.py dynamodb   # every stored reading -> data/weather_hourly.csv/.parquet
+python scripts/data/export_weather.py archive    # 2021-2025 from Open-Meteo -> data/archive_hourly.csv/.parquet
+jupyter lab notebooks/explore.ipynb
+```
+
+Both exports share columns (`ts_utc`, `ts_phoenix`, the weather fields and
+`source`), so they compare directly. The notebook covers data quality (coverage
+and missed runs), the average day by hour, daily highs and lows against
+2021–2025 normals, and this month against past years. To try it without AWS
+access, set `WEATHER_SAMPLE=1` before starting Jupyter to use generated data.
+
+Before committing the notebook, clear its outputs (Kernel → Restart Kernel and
+Clear Outputs of All Cells) so no data lands in the public repo.
 
 ### Windows line endings
 
