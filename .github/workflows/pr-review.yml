@@ -54,7 +54,7 @@ jobs:
           sudo install gitleaks /usr/local/bin/gitleaks
 
       - name: Unit tests
-        run: python -m pytest -q lambda/weather_ingest/tests scripts/pr_review/tests
+        run: python -m pytest -q lambda/weather_ingest/tests scripts/pr_review/tests scripts/data/tests
 
       - name: gitleaks (commits in this PR)
         run: |

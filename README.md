@@ -38,6 +38,8 @@ every hour
 | `tf/weather/` | Terraform for the DynamoDB table, Lambda, IAM role and hourly schedule. |
 | `.github/workflows/` | `deploy.yml` (site), `deploy-weather-lambda.yml` (Lambda), `pr-review.yml` (PR checks and AI review), `release.yml` (releases). |
 | `scripts/pr_review/` | The PR review script (`review.py`) and its tests. |
+| `scripts/data/` | `export_weather.py`: pulls DynamoDB readings and Open-Meteo archive data into `data/`. |
+| `notebooks/` | `explore.ipynb` for analysing the exports, plus its `requirements.txt`. |
 | `.gitleaks.toml` | gitleaks config: the default rules plus a short, commented allowlist. |
 | `CHANGELOG.md` | What changed in each version. |
 
@@ -66,11 +68,14 @@ before the 24-hour chart code shipped.
 
 Every pull request into `main` gets three jobs:
 
-| Job | What it does | Can block a merge? |
+| Job | What it does | Fails the PR's checks? |
 | --- | --- | --- |
 | Tests and scanners | Runs all unit tests, then **gitleaks** on the PR's commits and **Checkov** on `tf/`. Checkov results are narrowed to Terraform resources the PR actually changed. | Yes, if a test fails or gitleaks finds a secret |
 | Claude review | Sends the diff and the scanner findings (secret values removed) to Claude, which writes a ranked review: summary, issues with `file:line` and fixes, what looks good. | No, advisory |
 | Post review comment | Posts that review as one comment on the PR, updated on each push. | No |
+
+A failed check only blocks merging once branch protection on `main` requires
+the **Tests and scanners** check (Settings → Branches).
 
 The repo is public, so the workflow assumes anyone can open a PR:
 
@@ -86,6 +91,16 @@ Setup: an `ANTHROPIC_API_KEY` repository secret (with a monthly spend limit
 set in the Anthropic console). The model defaults to `claude-sonnet-5-5`; set
 the repository variable `AI_REVIEW_MODEL` to change it. Without the key, the
 comment still posts with the scanner results.
+
+If the comment says the AI review was unavailable, the reason in brackets
+tells you why:
+
+| Reason | Meaning | Fix |
+| --- | --- | --- |
+| `401` / `403` | The API key is wrong, revoked or out of credit | Replace the `ANTHROPIC_API_KEY` secret, check the spend limit |
+| `429` / `529` | Rate limited or the API is overloaded | Push again later; it's transient |
+| `no review text (stop_reason=max_tokens, ...)` | Claude's thinking used up the output budget | Raise `MAX_OUTPUT_TOKENS` in `review.py` |
+| `TimeoutError` | The API took longer than 180 seconds | Push again; raise the timeout in `call_claude` if it repeats |
 
 To allowlist a gitleaks false positive, add a narrow, commented entry to
 `.gitleaks.toml`. Never allowlist a real secret: remove it, rotate it, and
@@ -117,14 +132,27 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking
 changes, MINOR for new features, PATCH for fixes. Every version has a section
 in [`CHANGELOG.md`](CHANGELOG.md).
 
-To cut a release after the PR is merged:
+To cut a release:
+
+1. **Merge the PR on GitHub** (the green button, or `gh pr merge <number> --merge`).
+   Pushing a branch or running `git pull` does not merge anything.
+2. Update `main` and check that the merge arrived:
+   ```powershell
+   git checkout main
+   git pull      # must list the PR's files; "Already up to date" means not merged yet
+   ```
+3. Make sure `CHANGELOG.md` has a `## [x.y.z] - YYYY-MM-DD` section for this version.
+4. Tag and push:
+   ```powershell
+   git tag -a vX.Y.Z -m "Short summary"
+   git push origin vX.Y.Z
+   ```
+
+If a tag went out before the merge, delete it and tag again after merging:
 
 ```powershell
-git checkout main
-git pull
-# make sure CHANGELOG.md has a "## [x.y.z] - YYYY-MM-DD" section for this version
-git tag -a vX.Y.Z -m "Short summary"
-git push origin vX.Y.Z
+git tag -d vX.Y.Z
+git push origin --delete vX.Y.Z
 ```
 
 Pushing the tag runs **Release**, which publishes a GitHub Release using that
@@ -154,14 +182,16 @@ credential_process = aws configure export-credentials --profile default --format
 
 Then set `$env:AWS_PROFILE = "tf"` before running that tool.
 
-### Lambda tests
+### Tests
 
-The tests run against moto's fake DynamoDB and S3, with the Open-Meteo call
-stubbed, so they need no AWS access or network:
+The Lambda tests run against moto's fake DynamoDB and S3, with the Open-Meteo
+call stubbed, and the PR review tests stub the Claude API, so none of them
+need AWS access, an API key or the network. This is the same command the
+**PR review** workflow runs:
 
 ```powershell
 pip install pytest boto3 "moto[dynamodb,s3]"
-python -m pytest -q lambda/weather_ingest/tests
+python -m pytest -q lambda/weather_ingest/tests scripts/pr_review/tests
 ```
 
 ### Previewing the site
@@ -190,6 +220,28 @@ and open <http://localhost:8000>. A sample file looks like this, with
 
 The chart hides itself with fewer than 3 points, and breaks the line across
 gaps longer than 2 hours.
+
+### Data exploration
+
+Pull the data into a local, gitignored `data/` folder, then explore it in a
+notebook. The export only reads from DynamoDB; it can't change anything.
+
+```powershell
+pip install -r notebooks/requirements.txt
+aws login
+python scripts/data/export_weather.py dynamodb   # every stored reading -> data/weather_hourly.csv/.parquet
+python scripts/data/export_weather.py archive    # 2021-2025 from Open-Meteo -> data/archive_hourly.csv/.parquet
+jupyter lab notebooks/explore.ipynb
+```
+
+Both exports share columns (`ts_utc`, `ts_phoenix`, the weather fields and
+`source`), so they compare directly. The notebook covers data quality (coverage
+and missed runs), the average day by hour, daily highs and lows against
+2021–2025 normals, and this month against past years. To try it without AWS
+access, set `WEATHER_SAMPLE=1` before starting Jupyter to use generated data.
+
+Before committing the notebook, clear its outputs (Kernel → Restart Kernel and
+Clear Outputs of All Cells) so no data lands in the public repo.
 
 ### Windows line endings
 
